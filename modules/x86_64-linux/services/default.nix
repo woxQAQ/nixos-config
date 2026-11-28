@@ -5,5 +5,6 @@
     ./monitoring
     ./mac-camera
     ./otelcol.nix
+    ./computer-use.nix
   ];
 }

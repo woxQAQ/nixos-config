@@ -45,6 +45,7 @@ in
     # In-tree packages from pkg/, exposed as pkgs.<name>.
     agent-skills = prev.callPackage ../pkg/agent-skills { };
     chillroundf = prev.callPackage ../pkg/chillroundf { };
+    computer-use-linux = prev.callPackage ../pkg/computer-use-linux { };
     delta-bin = prev.callPackage ../pkg/delta-bin { };
     # Vendored from nixpkgs: upstream removed flclash as unmaintained.
     # FlClash >= 0.9.4 needs Flutter >= 3.50; take flutter350 from the pinned

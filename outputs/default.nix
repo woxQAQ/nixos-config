@@ -65,6 +65,14 @@ flake-parts.lib.mkFlake { inherit inputs; } {
             stateVersion = "26.05";
           }
         );
+        cua-vm = import ./cua-vm.nix (
+          args
+          // {
+            system = "x86_64-linux";
+            # Bump to the release the guest was installed from, if it differs.
+            stateVersion = "26.05";
+          }
+        );
       };
 
       darwinSystems = {

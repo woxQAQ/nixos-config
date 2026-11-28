@@ -1,5 +1,5 @@
 schema_version = 3
-selected_device = "direct:046d:c088:unit:4659a7c8"
+selected_device = "receiver:a6979b94:slot:1"
 
 [app_settings]
 launch_at_login = false

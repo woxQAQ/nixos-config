@@ -6,11 +6,12 @@
 
 ## 推荐执行顺序与状态
 
-| Plan                             | 内容                                                             | Priority | Effort | 依赖 | 状态 |
-| -------------------------------- | ---------------------------------------------------------------- | -------- | ------ | ---- | ---- |
-| [001](001-desktop-boundaries.md) | 区分桌面共享配置与会话组件，处理 Noctalia/Qt 调色板关联          | P1       | M      | 无   | DONE |
-| [002](002-home-profiles.md)      | minimal / developer / workstation 显式组合用户环境               | P1       | M      | 无   | DONE |
-| [003](003-selfcloud-services.md) | 提取 Samba、Jellyfin、qBittorrent、Gitea，保留主机数据和硬件政策 | P1       | M      | 无   | TODO |
+| Plan                             | 内容                                                                     | Priority | Effort | 依赖 | 状态        |
+| -------------------------------- | ------------------------------------------------------------------------ | -------- | ------ | ---- | ----------- |
+| [001](001-desktop-boundaries.md) | 区分桌面共享配置与会话组件，处理 Noctalia/Qt 调色板关联                  | P1       | M      | 无   | DONE        |
+| [002](002-home-profiles.md)      | minimal / developer / workstation 显式组合用户环境                       | P1       | M      | 无   | DONE        |
+| [003](003-selfcloud-services.md) | 提取 Samba、Jellyfin、qBittorrent、Gitea，保留主机数据和硬件政策         | P1       | M      | 无   | TODO        |
+| [004](004-computer-use.md)       | cua-vm：headless computer-use 虚拟桌面（Xvfb + i3 + computer-use-linux） | P2       | L      | 无   | IN PROGRESS |
 
 状态值：TODO、IN PROGRESS、DONE、BLOCKED（附原因）、REJECTED（附原因）。
 
@@ -21,6 +22,16 @@
 - `just check-hosts` 通过，四台 NixOS 和两台 Darwin 均成功求值。
 - 本次修改文件通过 `nixfmt --width=80 --check`、statix、deadnix；`git diff --check` 通过。
 - `just check` 首次因 `home/public/shell/tuios/default.nix` 的格式失败；后续复查时文件已符合格式，`nixfmt --width=80 --check` 与完整 `just check` 均通过，001 已完成。
+
+### 004 执行记录（2026-11-28，Phase 1–5 Nix 侧完成）
+
+- Phase 1：新增 `pkg/computer-use-linux`（v0.7.66 预编译二进制，x86_64/aarch64 hash 已固定）并接入 overlay；`nix build .#nixosConfigurations.woxQAQ.pkgs.computer-use-linux` 成功，`doctor` 可运行。
+- Phase 2：新增 `modules/x86_64-linux/services/computer-use.nix`（linger/AT-SPI/dconf/Mesa/字体/proxyRegion 时区）。字体列表以内联注释副本维护，与 `desktop/fonts.nix` 同步（提取共享会改变现有主机求值，plan 已声明不做）。
+- Phase 3：新增 `home/nixos/computer-use.nix`（Xvfb/i3/autocutsel x2/x11vnc user services、cua-init、browserFlags、cua-mcp-server wrapper、Brave）。brave 由 `programs.brave` 提供，`home.packages` 不重复装（buildEnv 冲突教训）。
+- Phase 4：新增 `hosts/cua-vm`（systemd-boot EFI + NM DHCP + 公钥）与 `outputs/cua-vm.nix`，接入 `outputs/default.nix`；完整 system closure 构建成功。hardware-configuration.nix 的 UUID 为 PLACEHOLDER，待 guest 安装后回填。
+- Phase 5：新增 `tests/computer-use.nix` eval 测试（服务存在性/Restart=always/VNC localhost/browserFlags 反 CDP 断言）与 `home/nixos/computer-use/README.md`。
+- 验证：`tests/computer-use.nix` 求值 `true`；`just check-hosts` 五台 NixOS + 两台 Darwin 全部求值通过；`just check` 通过。
+- 待人工步骤：virt-manager 手动创建 guest（4C/8G/40G virtio + UEFI）→ ISO 安装 `cua-vm` → 回填 hardware-configuration UUID → `home/public/ssh.nix` 加 Host 条目 → pi mcp.json 接入（P4.4，尚待实施）。
 - 已有 Hyprland 默认壁纸引用指向空 assets 目录。测试 fixture 仅清空 Hyprland 的 exec-once，以排除壁纸启动命令后验证其他完整配置；没有修复或验证真实壁纸启动行为。
 - 未切换系统、未测试实际图形登录。执行期间观察到 Noctalia 设置继续变化、`hosts/woxQAQ/configs/niri-hardware.kdl` 出现外部修改；均未触碰。Helix 与 tuios 文件内容哈希与执行开始时一致。
 
