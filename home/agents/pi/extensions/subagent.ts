@@ -23,16 +23,18 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Message } from "@earendil-works/pi-ai";
 import {
+  getMarkdownTheme,
   type ExtensionAPI,
   type ExtensionContext,
   type JsonAgentSessionEvent,
   type Theme,
 } from "@earendil-works/pi-coding-agent";
 import {
+  Markdown,
   matchesKey,
   Text,
   truncateToWidth,
-  visibleWidth,
+  type TUI,
   wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
@@ -218,10 +220,7 @@ export default function (pi: ExtensionAPI) {
   function ensureTicker(): void {
     const anyRunning = [...registry.values()].some((h) => h.status === "running");
     if (anyRunning && ticker === undefined) {
-      ticker = setInterval(() => {
-        refreshWidget();
-        for (const viewer of viewers) viewer.onUpdate();
-      }, 1000);
+      ticker = setInterval(refreshWidget, 1000);
       ticker.unref?.();
     } else if (!anyRunning && ticker !== undefined) {
       clearInterval(ticker);
@@ -232,6 +231,7 @@ export default function (pi: ExtensionAPI) {
   function refreshWidget(): void {
     const ctx = lastCtx;
     ensureTicker();
+    for (const viewer of viewers) viewer.onUpdate();
     if (!ctx?.hasUI) return;
     const handles = [...registry.values()];
     const running = handles.filter((h) => h.status === "running").length;
@@ -805,7 +805,7 @@ export default function (pi: ExtensionAPI) {
   // Interactive browser: `/subagents` or ctrl+shift+s.
   // The list shows one widgetLine per handle; pressing enter opens the full
   // transcript (task, usage, every message, tool calls and results) in a
-  // floating overlay stacked above the list.
+  // full-screen overlay. Closing it restores the selection in the list.
   // ---------------------------------------------------------------------------
 
   function messageText(msg: Message): string {
@@ -821,59 +821,41 @@ export default function (pi: ExtensionAPI) {
     return parts.join("\n");
   }
 
-  /** Build the styled, wrapped transcript lines for the detail view. */
-  function buildTranscript(h: SubagentHandle, theme: Theme, width: number): string[] {
+  function renderMessage(msg: Message, theme: Theme, width: number, expanded: boolean): string[] {
     const lines: string[] = [];
-    const wrapWidth = Math.max(20, width - 4);
-    const pushWrapped = (text: string, style: (s: string) => string, indent = "  ") => {
-      for (const raw of text.split("\n")) {
-        for (const wrapped of wrapTextWithAnsi(raw, wrapWidth - visibleWidth(indent))) {
-          lines.push(style(indent + wrapped));
-        }
-      }
+    const markdown = (text: string) => {
+      for (const line of new Markdown(text, 0, 0, getMarkdownTheme()).render(width))
+        lines.push(line);
     };
-    const section = (label: string, color: Parameters<Theme["fg"]>[0]) =>
-      lines.push(
-        theme.fg(color, `── ${label} ${"─".repeat(Math.max(0, wrapWidth - label.length - 4))}`),
-      );
-
-    for (const msg of h.messages) {
-      if (msg.role === "user") {
-        section("user", "accent");
-        pushWrapped(messageText(msg) || "(empty)", (s) => s);
-      } else if (msg.role === "assistant") {
-        section("assistant", "success");
-        let wrote = false;
-        for (const part of msg.content) {
-          if (part.type === "text") {
-            pushWrapped(part.text, (s) => s);
-            wrote = true;
-          } else if (part.type === "thinking") {
-            pushWrapped(part.thinking, (s) => theme.fg("dim", s));
-            wrote = true;
-          } else if (part.type === "toolCall") {
-            const args = JSON.stringify(part.arguments ?? {});
-            lines.push(
-              theme.fg("warning", `  ▶ ${part.name} `) +
-                theme.fg("dim", args.length > 120 ? `${args.slice(0, 120)}…` : args),
-            );
-            wrote = true;
-          }
+    if (msg.role === "toolResult") {
+      const color = msg.isError ? "error" : "muted";
+      lines.push(theme.fg(color, `${msg.toolName} · ${msg.isError ? "error" : "result"}`));
+      const output = (messageText(msg) || "(empty)").split("\n");
+      for (const line of expanded ? output : output.slice(0, 8)) {
+        for (const row of wrapTextWithAnsi(line, width)) lines.push(theme.fg("toolOutput", row));
+      }
+      if (!expanded && output.length > 8)
+        lines.push(theme.fg("muted", `… ${output.length - 8} more lines`));
+    } else if (msg.role === "user") {
+      lines.push(theme.fg("accent", theme.bold("User")));
+      markdown(messageText(msg) || "(empty)");
+    } else if (msg.role === "assistant") {
+      lines.push(theme.fg("success", theme.bold("Assistant")));
+      for (const part of msg.content) {
+        if (part.type === "text") markdown(part.text);
+        else if (part.type === "thinking" && part.thinking.trim()) {
+          lines.push(theme.fg("muted", expanded ? "Thinking" : "Thinking (collapsed)"));
+          if (expanded) markdown(part.thinking);
+        } else if (part.type === "toolCall") {
+          lines.push(theme.fg("warning", `▶ ${part.name}`));
+          const args = JSON.stringify(part.arguments ?? {}, null, expanded ? 2 : undefined);
+          if (expanded) {
+            for (const row of wrapTextWithAnsi(args, width))
+              lines.push(theme.fg("toolOutput", row));
+          } else lines.push(theme.fg("muted", truncateToWidth(args, width)));
         }
-        if (!wrote) lines.push(theme.fg("muted", "  (no content)"));
-      } else if (msg.role === "toolResult") {
-        const isError = "isError" in msg && Boolean((msg as { isError?: boolean }).isError);
-        section(isError ? "result (error)" : "result", isError ? "error" : "muted");
-        // Results can be huge; keep the head so scrolling stays cheap.
-        const text = messageText(msg) || "(empty)";
-        const head = text.split("\n").slice(0, 8).join("\n");
-        pushWrapped(head, (s) => theme.fg("dim", s));
-        const total = text.split("\n").length;
-        if (total > 8) lines.push(theme.fg("muted", `  … ${total - 8} more lines`));
       }
     }
-    if (h.messages.length === 0) lines.push(theme.fg("muted", "  (no messages yet)"));
-    if (h.status === "running") lines.push(theme.fg("warning", "  … still running …"));
     return lines;
   }
 
@@ -945,34 +927,40 @@ export default function (pi: ExtensionAPI) {
     }
   }
 
-  /** Floating transcript view for one subagent, stacked over the list. */
   class SubagentDetail {
     private scroll = 0;
-    /** Follow the tail of a running subagent's transcript. */
     private follow = true;
-    private cacheKey = "";
-    private cacheLines: string[] = [];
+    private expanded = false;
+    private page = 1;
+    private width = 0;
+    private lines: string[] = [];
+    private messageStarts: number[] = [];
 
     constructor(
       private id: string,
-      private tui: { requestRender(): void },
+      private tui: TUI,
       private theme: Theme,
       private done: () => void,
     ) {}
 
-    /** Called by the ticker while this overlay is open. */
     onUpdate(): void {
-      if (this.follow) this.scroll = Number.MAX_SAFE_INTEGER;
       this.tui.requestRender();
     }
 
     invalidate(): void {
-      this.cacheKey = "";
+      this.width = 0;
     }
 
-    /** Viewport rows; leaves room for the header and footer within the overlay. */
-    private pageLines(): number {
-      return Math.max(4, Math.floor((process.stdout.rows ?? 24) * 0.85) - 7);
+    private scrollBy(delta: number): void {
+      const end = Math.max(0, this.lines.length - this.page);
+      this.scroll = Math.max(0, Math.min(end, this.scroll + delta));
+      this.follow = delta > 0 && this.scroll === end;
+    }
+
+    handleMouse(event: { type: string; wheelDelta?: number }) {
+      if (event.type !== "wheel" || !event.wheelDelta) return;
+      this.scrollBy(event.wheelDelta);
+      return { handled: true };
     }
 
     handleInput(data: string): void {
@@ -980,74 +968,85 @@ export default function (pi: ExtensionAPI) {
         this.done();
         return;
       }
-      const page = this.pageLines();
-      if (matchesKey(data, "up") || data === "k") {
-        this.scroll -= 1;
-        this.follow = false;
-      } else if (matchesKey(data, "down") || data === "j") {
-        this.scroll += 1;
-      } else if (matchesKey(data, "pageUp") || data === "b") {
-        this.scroll -= page;
-        this.follow = false;
-      } else if (matchesKey(data, "pageDown") || data === " ") {
-        this.scroll += page;
+      if (data === "v") {
+        this.expanded = !this.expanded;
+        this.invalidate();
+      } else if (matchesKey(data, "end") || data === "G") {
+        this.follow = true;
       } else if (matchesKey(data, "home") || data === "g") {
         this.scroll = 0;
         this.follow = false;
-      } else if (matchesKey(data, "end") || data === "G") {
-        this.scroll = Number.MAX_SAFE_INTEGER;
-        this.follow = true;
-      } else {
-        return;
-      }
+      } else if (matchesKey(data, "up") || data === "k") {
+        this.scrollBy(-1);
+      } else if (matchesKey(data, "pageUp") || data === "b") {
+        this.scrollBy(-this.page);
+      } else if (matchesKey(data, "down") || data === "j") {
+        this.scrollBy(1);
+      } else if (matchesKey(data, "pageDown") || data === " ") {
+        this.scrollBy(this.page);
+      } else return;
       this.tui.requestRender();
     }
 
     render(width: number): string[] {
       const th = this.theme;
+      const rows = Math.max(1, this.tui.terminal.rows);
+      const inner = Math.max(1, width - 2);
       const h = registry.get(this.id);
-      if (!h) {
-        return [th.fg("muted", `  ${this.id} is gone — esc to close`)];
-      }
+      if (!h)
+        return [
+          truncateToWidth(`${this.id} is gone · esc back`, width),
+          ...Array<string>(rows - 1).fill(""),
+        ];
 
-      const cacheKey = `${h.id}:${h.messages.length}:${h.usage.turns}:${h.status}:${width}`;
-      if (cacheKey !== this.cacheKey) {
-        this.cacheLines = buildTranscript(h, th, Math.max(20, width - 2));
-        this.cacheKey = cacheKey;
+      // Only reflow completed messages when their presentation changes. Keep the
+      // current message in view across a resize or a change of detail level.
+      let anchor = -1;
+      if (this.width !== inner) {
+        anchor = this.messageStarts.findLastIndex((start) => start <= this.scroll);
+        this.lines = [];
+        this.messageStarts = [];
+        this.width = inner;
       }
+      for (let i = this.messageStarts.length; i < h.messages.length; i++) {
+        if (i) this.lines.push("");
+        this.messageStarts.push(this.lines.length);
+        for (const line of renderMessage(h.messages[i], th, inner, this.expanded))
+          this.lines.push(line);
+      }
+      if (anchor >= 0) this.scroll = this.messageStarts[anchor];
 
-      const header: string[] = [
-        th.fg("accent", th.bold(`${statusIcon(h.status)} ${h.id}`)) +
-          ` ${th.fg("muted", h.status)} ${th.fg("muted", h.model)}`,
+      const header = [
+        th.fg("accent", th.bold(h.id)) + `  ${h.status} · ${h.model}`,
         th.fg(
           "muted",
-          `  ${formatUsage(h.usage) || "—"} · elapsed ${formatElapsed(elapsedSeconds(h))}`,
+          `${formatElapsed(elapsedSeconds(h))} · ${formatUsage(h.usage) || "0 turns"}`,
         ),
-        th.fg(
-          "dim",
-          `  task: ${h.task
-            .replace(/\s+/g, " ")
-            .trim()
-            .slice(0, Math.max(20, width - 10))}`,
-        ),
+        th.fg("muted", h.task.replace(/\s+/g, " ").trim()),
+        th.fg("border", "─".repeat(inner)),
       ];
-      if (h.error) header.push(th.fg("error", `  error: ${h.error.split("\n")[0]}`));
-      header.push(th.fg("dim", "─".repeat(Math.max(10, width - 4))));
-
-      const viewH = this.pageLines();
-      const maxScroll = Math.max(0, this.cacheLines.length - viewH);
-      this.scroll = Math.max(0, Math.min(this.scroll, maxScroll));
-      if (this.scroll >= maxScroll) this.follow = true;
-
-      const slice = this.cacheLines.slice(this.scroll, this.scroll + viewH);
-      const footer =
-        this.cacheLines.length > viewH
-          ? th.fg(
-              "dim",
-              `lines ${this.scroll + 1}-${Math.min(this.scroll + viewH, this.cacheLines.length)}/${this.cacheLines.length} · ↑/↓ scroll · space/b page · g/G top/bottom · esc close`,
-            )
-          : th.fg("dim", "esc close");
-      return [...header, ...slice, footer].map((l) => truncateToWidth(l, width));
+      if (h.error) header.splice(1, 0, th.fg("error", h.error.split("\n")[0]));
+      const help = `esc back · v ${this.expanded ? "collapse" : "expand"} · ↑↓ scroll · space/b page · g/G top/end`;
+      const helpLines = wrapTextWithAnsi(help, inner);
+      // On short terminals reserve a body row before optional metadata and hints.
+      const hints = rows >= 5 ? helpLines.slice(0, Math.min(helpLines.length, rows - 4)) : [];
+      header.length = Math.min(header.length, Math.max(0, rows - hints.length - 2));
+      this.page = Math.max(1, rows - header.length - hints.length - 1);
+      const end = Math.max(0, this.lines.length - this.page);
+      this.scroll = this.follow ? end : Math.min(this.scroll, end);
+      const body = this.lines.slice(this.scroll, this.scroll + this.page);
+      if (!body.length) body.push(th.fg("muted", "(no messages yet)"));
+      while (body.length < this.page) body.push("");
+      const position = this.lines.length
+        ? `${this.scroll + 1}–${Math.min(this.scroll + this.page, this.lines.length)}/${this.lines.length}`
+        : "0 lines";
+      const footer = th.fg(
+        "muted",
+        position + (h.status === "running" && this.follow ? " · following" : ""),
+      );
+      return [...header, ...body, footer, ...hints.map((line) => th.fg("muted", line))]
+        .slice(0, rows)
+        .map((line) => truncateToWidth(" " + truncateToWidth(line, inner), width));
     }
   }
 
@@ -1064,8 +1063,8 @@ export default function (pi: ExtensionAPI) {
         overlay: true,
         overlayOptions: {
           anchor: "center",
-          width: "85%",
-          maxHeight: Math.floor((process.stdout.rows ?? 24) * 0.85),
+          width: "100%",
+          maxHeight: "100%",
         },
       },
     );
