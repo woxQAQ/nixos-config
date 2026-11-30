@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Message } from "@earendil-works/pi-ai";
+import type { AttemptActivity } from "./subagent-activity.ts";
 import type { SubagentEndStatus, SubagentUsage } from "./subagent-bus.ts";
 
 const SUBAGENT_ID = /^sa-[0-9a-f]{12}$/;
@@ -23,6 +24,7 @@ export interface SubagentAttempt {
   error?: string;
   stderr: string;
   usage: SubagentUsage;
+  activity?: AttemptActivity;
 }
 
 function isMissing(error: unknown): boolean {

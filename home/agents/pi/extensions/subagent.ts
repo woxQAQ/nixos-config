@@ -47,6 +47,13 @@ import {
   wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
+import {
+  activityFromMessages,
+  addActivity,
+  describeActivity,
+  toolOutcome,
+  toolTarget,
+} from "./lib/subagent-activity.ts";
 import { SubagentTranscript } from "./lib/subagent-transcript.ts";
 import { type SubagentAttempt, SubagentStore } from "./lib/subagent-store.ts";
 import { availableModels, resolveModel } from "./lib/model-choice.ts";
@@ -74,7 +81,7 @@ interface SubagentHandle {
   record: SubagentAttempt;
   /** Present for attempts launched in this runtime, including after they settle. */
   messages?: Message[];
-  proc?: ChildProcess;
+  shutdown?: (signal?: "SIGTERM") => void;
   stopStatus?: SubagentEndStatus;
   done?: Promise<void>;
 }
@@ -239,10 +246,70 @@ function getPiInvocation(args: string[]): { command: string; args: string[] } {
   return { command: "pi", args };
 }
 
+// Each POSIX worker leads its own process group. Helpers can outlive the leader
+// and can keep its output pipes open after the OS has reported its exit.
+const useProcessGroups = process.platform !== "win32";
+
+function superviseWorker(proc: ChildProcess): (signal?: "SIGTERM") => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let exited = false;
+  const signalWorker = (signal: NodeJS.Signals) => {
+    if (!proc.pid) return;
+    if (useProcessGroups) {
+      try {
+        process.kill(-proc.pid, signal);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+      }
+    } else if (!exited) {
+      proc.kill(signal);
+    }
+  };
+
+  proc.once("exit", () => {
+    exited = true;
+    clearTimeout(timer);
+    signalWorker("SIGKILL");
+    // Allow buffered output to drain even if a helper in another group holds a pipe.
+    timer = setTimeout(() => {
+      proc.stdout?.destroy();
+      proc.stderr?.destroy();
+    }, KILL_GRACE_MS);
+  });
+  proc.once("close", () => {
+    exited = true;
+    clearTimeout(timer);
+  });
+
+  return (signal) => {
+    if (exited) return;
+    if (proc.stdin?.writable) proc.stdin.end();
+    if (signal) signalWorker(signal);
+    timer ??= setTimeout(() => signalWorker("SIGKILL"), KILL_GRACE_MS);
+  };
+}
+
 export default function (pi: ExtensionAPI) {
   const registry = new Map<string, SubagentHandle>();
   let store: SubagentStore | undefined;
   const active = new Set<SubagentHandle>();
+  const notifyOnFinish = new Map<string, number>();
+  const unsubscribeFinished = pi.events.on(SUBAGENT_FINISHED_CHANNEL, (data: unknown) => {
+    const event = data as SubagentFinishedEvent;
+    const attempt = notifyOnFinish.get(event.id);
+    if (attempt === undefined || !lastCtx) return;
+    notifyOnFinish.delete(event.id);
+    const report = [event.error, event.output].filter(Boolean).join("\n\n");
+    pi.sendMessage(
+      {
+        customType: "subagent-finished",
+        content: `${event.id} attempt #${attempt} ${event.status}${report ? `\n\n${truncate(report)}` : ""}`,
+        display: true,
+        details: { id: event.id, attempt, status: event.status },
+      },
+      { triggerTurn: true, deliverAs: "followUp" },
+    );
+  });
   let lastCtx: ExtensionContext | undefined;
   /** Whether the available-model list has been injected into context this session. */
   let modelListInjected = false;
@@ -255,7 +322,7 @@ export default function (pi: ExtensionAPI) {
 
   function syncHandle(id: string): SubagentHandle | undefined {
     const current = registry.get(id);
-    if (!store || current?.proc) return current;
+    if (!store || current?.shutdown) return current;
     const record = store.latest(id);
     if (!record || record.status === "destroyed") {
       registry.delete(id);
@@ -331,13 +398,7 @@ export default function (pi: ExtensionAPI) {
   function stopHandle(handle: SubagentHandle, status: SubagentEndStatus): void {
     if (handle.stopStatus) return;
     handle.stopStatus = status;
-    const proc = handle.proc;
-    if (proc && proc.exitCode === null && proc.signalCode === null) {
-      proc.kill("SIGTERM");
-      setTimeout(() => {
-        if (proc.exitCode === null && proc.signalCode === null) proc.kill("SIGKILL");
-      }, KILL_GRACE_MS).unref();
-    }
+    handle.shutdown?.("SIGTERM");
   }
 
   function launch(record: SubagentAttempt): void {
@@ -362,7 +423,7 @@ export default function (pi: ExtensionAPI) {
       record.finishedAt = Date.now();
       delete record.ownerPid;
       delete record.childPid;
-      delete handle.proc;
+      delete handle.shutdown;
       active.delete(handle);
       try {
         if (store) {
@@ -394,6 +455,7 @@ export default function (pi: ExtensionAPI) {
       proc = spawn(invocation.command, invocation.args, {
         cwd: record.cwd,
         shell: false,
+        detached: useProcessGroups,
         stdio: ["pipe", "pipe", "pipe"],
       });
     } catch (error) {
@@ -401,7 +463,8 @@ export default function (pi: ExtensionAPI) {
       queueMicrotask(() => finish("failed"));
       return;
     }
-    handle.proc = proc;
+    const shutdown = superviseWorker(proc);
+    handle.shutdown = shutdown;
 
     const stopForStorageError = (error: unknown) => {
       storageFailed = true;
@@ -418,8 +481,9 @@ export default function (pi: ExtensionAPI) {
     }
 
     const send = (command: RpcCommand | RpcExtensionUIResponse) => {
-      proc.stdin?.write(`${JSON.stringify(command)}\n`);
+      if (proc.stdin?.writable) proc.stdin.write(`${JSON.stringify(command)}\n`);
     };
+    const toolTargets = new Map<string, string | undefined>();
     let buffer = "";
     let settled = false;
     const processLine = (line: string) => {
@@ -441,7 +505,7 @@ export default function (pi: ExtensionAPI) {
       if (event.type === "agent_settled") {
         settled = true;
         if (event.aborted) record.error ??= "Subagent run was aborted";
-        proc.stdin?.end();
+        shutdown();
         return;
       }
       if (event.type === "response" && event.id === "task" && event.command === "prompt") {
@@ -449,7 +513,37 @@ export default function (pi: ExtensionAPI) {
         record.error ??= event.success
           ? "An extension handled the subagent prompt before it reached the model"
           : event.error;
-        proc.stdin?.end();
+        shutdown();
+        return;
+      }
+      if (event.type === "tool_execution_start" || event.type === "tool_execution_end") {
+        const { toolName: tool, toolCallId } = event;
+        if (event.type === "tool_execution_start") {
+          const target = toolTarget(tool, event.args);
+          toolTargets.set(toolCallId, target);
+          record.activity = addActivity(record.activity, {
+            tool,
+            target,
+            at: Date.now(),
+            state: "started",
+          });
+        } else {
+          record.activity = addActivity(record.activity, {
+            tool,
+            target: toolTargets.get(toolCallId),
+            at: Date.now(),
+            state: event.isError ? "error" : "ok",
+            ...toolOutcome(tool, event.result),
+          });
+          toolTargets.delete(toolCallId);
+        }
+        if (!storageFailed) {
+          try {
+            store?.save(record);
+          } catch (error) {
+            stopForStorageError(error);
+          }
+        }
         return;
       }
       if (event.type !== "message_end") return;
@@ -485,6 +579,7 @@ export default function (pi: ExtensionAPI) {
       buffer = lines.pop() ?? "";
       for (const line of lines) processLine(line);
     });
+    proc.stdout?.once("end", () => shutdown());
     proc.stderr?.setEncoding("utf8").on("data", (data: string) => {
       record.stderr = (record.stderr + data).slice(-OUTPUT_CAP_BYTES);
     });
@@ -507,7 +602,7 @@ export default function (pi: ExtensionAPI) {
       finish(record.error ? "failed" : "completed");
     });
 
-    // The RPC worker shuts down on stdin EOF, including when this runtime dies.
+    // Losing the parent also closes stdin and requests an orderly RPC shutdown.
     proc.stdin?.on("error", (error) => {
       if ((error as NodeJS.ErrnoException).code !== "EPIPE") record.error ??= error.message;
     });
@@ -589,11 +684,14 @@ export default function (pi: ExtensionAPI) {
     reply(service);
   });
 
-  function lookup(ids: string[]): { found: SubagentHandle[]; unknown: string[] } {
+  function lookup(
+    ids: string[],
+    local?: Map<string, SubagentHandle>,
+  ): { found: SubagentHandle[]; unknown: string[] } {
     const found: SubagentHandle[] = [];
     const unknown: string[] = [];
     for (const id of new Set(ids)) {
-      const handle = syncHandle(id);
+      const handle = local?.get(id) ?? syncHandle(id);
       if (handle) found.push(handle);
       else unknown.push(id);
     }
@@ -630,7 +728,7 @@ export default function (pi: ExtensionAPI) {
   function destroySubagent(id: string): void {
     const handle = syncHandle(id);
     if (!handle) throw new Error(`${id} is unknown`);
-    if (statusOf(handle) === "running" && !handle.proc) {
+    if (statusOf(handle) === "running" && !handle.shutdown) {
       throw new Error(`${id} is still running outside this Pi runtime`);
     }
     store?.save(
@@ -644,13 +742,13 @@ export default function (pi: ExtensionAPI) {
       },
       "reserve",
     );
-    if (handle.proc) stopHandle(handle, "destroyed");
+    if (handle.shutdown) stopHandle(handle, "destroyed");
     registry.delete(id);
     refreshUi();
   }
 
-  function collectResults(ids: string[]) {
-    const { found, unknown } = lookup(ids);
+  function collectResults({ found, unknown }: ReturnType<typeof lookup>, until?: "all" | "any") {
+    const reports: { id: string; attempt: number; status: Status; report: string }[] = [];
     const lines: string[] = [];
     if (unknown.length) lines.push(`Unknown subagent id(s): ${unknown.join(", ")}.`);
     const results = found.map((handle) => {
@@ -662,21 +760,50 @@ export default function (pi: ExtensionAPI) {
         status === "interrupted"
           ? "The previous Pi runtime ended before recording a result."
           : handle.record.error;
-      const output = status === "running" ? undefined : finalOutput(readMessages(handle));
+      const messages = status === "running" ? undefined : readMessages(handle);
+      const output = messages && finalOutput(messages);
+      const activity =
+        handle.record.activity ??
+        (canRetry(status) && messages ? activityFromMessages(messages) : undefined);
       let text = `${statusIcon(status)} ${id} attempt #${attempt} [${model}] ${status}${elapsed}${stats ? ` · ${stats}` : ""}`;
       if (error) text += `\nError: ${error}`;
+      if (activity && (status === "running" || canRetry(status))) {
+        text += `\nLatest tool activity: ${describeActivity(activity.latest)}`;
+        if (canRetry(status)) {
+          for (const [label, recent] of [
+            ["Recent writes/edits", activity.writes],
+            ["Recent commands", activity.commands],
+          ] as const) {
+            if (recent.length)
+              text += `\n${label}:\n${recent.map((entry) => `- ${describeActivity(entry)}`).join("\n")}`;
+          }
+        }
+      }
       if (canRetry(status)) text += "\nUse subagent_retry to start a new attempt.";
       if (status !== "running") {
         const label = status === "completed" ? "" : "Partial output:\n";
         text += `\n\n${label}${truncate(output || stderr.trim() || "(no output)")}`;
       }
       lines.push(text);
-      return { id, attempt, status, output, error, usage };
+      if (until === "any") reports.push({ id, attempt, status, report: text });
+      return { id, attempt, status, output, error, usage, activity };
     });
+    const pendingIds = results
+      .filter((result) => result.status === "running")
+      .map((result) => result.id);
+    if (until === "any") lines.push(`pendingIds: ${JSON.stringify(pendingIds)}`);
+    const text = lines.join("\n\n") || "(nothing to report)";
+    const isError = results.length === 0 && unknown.length > 0;
     refreshUi();
     return {
-      content: [{ type: "text" as const, text: lines.join("\n\n") || "(nothing to report)" }],
-      details: { results, unknown, isError: results.length === 0 && unknown.length > 0 },
+      content: [{ type: "text" as const, text }],
+      structuredContent:
+        !until || isError
+          ? undefined
+          : until === "any"
+            ? { results: reports, pendingIds, unknown }
+            : text,
+      details: { results, pendingIds, unknown, isError },
     };
   }
 
@@ -696,6 +823,8 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.on("session_shutdown", async () => {
+    notifyOnFinish.clear();
+    unsubscribeFinished();
     lastCtx?.ui.setStatus("subagent", undefined);
     lastCtx = undefined;
     ensureTicker(false);
@@ -708,6 +837,12 @@ export default function (pi: ExtensionAPI) {
     if (!event.toolName.startsWith("subagent_")) return;
     return markErrorResult(event.details);
   });
+
+  const NotifyParam = Type.Optional(
+    Type.Boolean({
+      description: "Send one follow-up to this session when each requested attempt finishes.",
+    }),
+  );
 
   const ModelParam = Type.Optional(
     Type.String({
@@ -725,6 +860,7 @@ export default function (pi: ExtensionAPI) {
       "Use subagent_wait or subagent_result to follow up. Use subagent_retry to retry a failed or interrupted task.",
     ].join(" "),
     parameters: Type.Object({
+      notify: NotifyParam,
       tasks: Type.Array(
         Type.Object({
           task: Type.String({ description: "Self-contained task for the subagent" }),
@@ -759,7 +895,10 @@ export default function (pi: ExtensionAPI) {
         for (const h of created) {
           lines.push(`- ${h.id} [${h.model}] ${h.task.split("\n")[0].slice(0, 80)}`);
         }
-        lines.push("Use subagent_wait or subagent_result with these ids.");
+        if (params.notify) {
+          for (const { id } of created) notifyOnFinish.set(id, 1);
+          lines.push("You will receive a follow-up for each finished attempt.");
+        } else lines.push("Use subagent_wait or subagent_result with these ids.");
       }
       if (failures.length > 0) {
         lines.push("", "Failed to create:", ...failures.map((f) => `- ${f}`));
@@ -822,7 +961,7 @@ export default function (pi: ExtensionAPI) {
     label: "Subagent Retry",
     description:
       "Explicitly start a fresh attempt for a failed, aborted, or interrupted subagent. Keeps the task ID, original prompt, working directory, and launch options. Works after resuming a saved session.",
-    parameters: Type.Object({ ids: IdsParam }),
+    parameters: Type.Object({ ids: IdsParam, notify: NotifyParam }),
 
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       lastCtx = ctx;
@@ -830,7 +969,9 @@ export default function (pi: ExtensionAPI) {
       const failures: string[] = [];
       for (const id of new Set(params.ids)) {
         try {
-          retried.push({ id, attempt: retrySubagent(id) });
+          const attempt = retrySubagent(id);
+          if (params.notify) notifyOnFinish.set(id, attempt);
+          retried.push({ id, attempt });
         } catch (error) {
           failures.push(error instanceof Error ? error.message : String(error));
         }
@@ -848,28 +989,51 @@ export default function (pi: ExtensionAPI) {
     name: "subagent_wait",
     label: "Subagent Wait",
     description:
-      "Block until the given subagents finish or the timeout elapses. Returns final outputs of finished ones and lists any still running.",
+      "Wait for all requested tasks (default) or set until='any' to return when one finishes. In codemode, 'any' returns reports and pendingIds for the next wait. Timeout returns current progress.",
     parameters: Type.Object({
       ids: IdsParam,
+      until: Type.Optional(Type.Union([Type.Literal("any"), Type.Literal("all")])),
       timeout_ms: Type.Optional(
         Type.Number({ description: `Max wait in ms. Default ${DEFAULT_WAIT_TIMEOUT_MS}.` }),
       ),
     }),
 
+    outputSchema: Type.Union([
+      Type.String(),
+      Type.Object({
+        results: Type.Array(
+          Type.Object({
+            id: Type.String(),
+            attempt: Type.Number(),
+            status: Type.String(),
+            report: Type.String(),
+          }),
+        ),
+        pendingIds: Type.Array(Type.String()),
+        unknown: Type.Array(Type.String()),
+      }),
+    ]),
     async execute(_toolCallId, params, signal, _onUpdate, ctx) {
       lastCtx = ctx;
+      const any = params.until === "any";
+      let snapshot = lookup(params.ids);
+      const initialCount = snapshot.found.length;
+      // Destroy removes the ID immediately. An existing waiter still owns a
+      // reference to its attempt and can observe its actual terminal status.
+      const local = new Map(snapshot.found.filter((h) => h.done).map((h) => [h.record.id, h]));
       const deadline = performance.now() + (params.timeout_ms ?? DEFAULT_WAIT_TIMEOUT_MS);
       while (!signal?.aborted) {
         const remaining = deadline - performance.now();
-        if (remaining <= 0 || !lookup(params.ids).found.some((h) => statusOf(h) === "running"))
-          break;
+        const pending = snapshot.found.filter((h) => statusOf(h) === "running").length;
+        if (remaining <= 0 || !pending || (any && pending < initialCount)) break;
         try {
           await delay(Math.min(remaining, 200), undefined, { signal });
         } catch (error) {
           if (!signal?.aborted) throw error;
         }
+        snapshot = lookup(params.ids, local);
       }
-      return collectResults(params.ids);
+      return collectResults(snapshot, params.until ?? "all");
     },
 
     renderCall(args, theme) {
@@ -895,7 +1059,7 @@ export default function (pi: ExtensionAPI) {
 
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       lastCtx = ctx;
-      return collectResults(params.ids);
+      return collectResults(lookup(params.ids));
     },
 
     renderCall(args, theme) {
