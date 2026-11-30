@@ -9,6 +9,7 @@ import {
   createPowerShellToolDefinition,
   createReadToolDefinition,
   createWriteToolDefinition,
+  defineTool,
   getMarkdownTheme,
   ToolExecutionComponent,
   type ToolRenderers,
@@ -18,14 +19,14 @@ import {
 import { Container, type TUI } from "@earendil-works/pi-tui";
 
 const builtins = new Map<string, (cwd: string) => ToolRenderers>([
-  ["bash", createBashToolDefinition],
-  ["edit", createEditToolDefinition],
-  ["find", createFindToolDefinition],
-  ["grep", createGrepToolDefinition],
-  ["ls", createLsToolDefinition],
-  ["powershell", createPowerShellToolDefinition],
-  ["read", createReadToolDefinition],
-  ["write", createWriteToolDefinition],
+  ["bash", (cwd) => defineTool(createBashToolDefinition(cwd))],
+  ["edit", (cwd) => defineTool(createEditToolDefinition(cwd))],
+  ["find", (cwd) => defineTool(createFindToolDefinition(cwd))],
+  ["grep", (cwd) => defineTool(createGrepToolDefinition(cwd))],
+  ["ls", (cwd) => defineTool(createLsToolDefinition(cwd))],
+  ["powershell", (cwd) => defineTool(createPowerShellToolDefinition(cwd))],
+  ["read", (cwd) => defineTool(createReadToolDefinition(cwd))],
+  ["write", (cwd) => defineTool(createWriteToolDefinition(cwd))],
 ]);
 
 /** Replay completed messages into the same components used by Pi's chat transcript. */

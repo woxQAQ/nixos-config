@@ -4,7 +4,8 @@
 //   subagent_create   Spawn one or more subagents in parallel; returns ids immediately.
 //   subagent_wait     Block until the given subagents finish (or a timeout hits).
 //   subagent_result   Read the current/final output of given subagents without blocking.
-//   subagent_destroy  Kill running subagents and drop them from the registry.
+//   subagent_retry    Start another attempt for a failed or interrupted subagent.
+//   subagent_destroy  Kill running subagents and remove them from the registry.
 //
 // Viewer: `/subagents` (or ctrl+shift+s) opens an interactive browser to
 // inspect each subagent's status, usage, and full message transcript.
@@ -16,18 +17,25 @@
 // result so the model can resolve user mentions to full provider/id strings.
 //
 // Other extensions (cron) dispatch subagents through the event-bus contract in
-// `lib/subagent-bus.ts`; each terminal state is published once on that bus.
+// `lib/subagent-bus.ts`; each live attempt publishes its terminal state once.
 
 import { type ChildProcess, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { Message } from "@earendil-works/pi-ai";
 import {
   type KeybindingsManager,
   type ToolRenderers,
+  type AgentToolResult,
   type ExtensionAPI,
   type ExtensionContext,
   type JsonAgentSessionEvent,
+  type RpcCommand,
+  type RpcExtensionUIRequest,
+  type RpcExtensionUIResponse,
+  type RpcResponse,
   type Theme,
 } from "@earendil-works/pi-coding-agent";
 import {
@@ -40,13 +48,16 @@ import {
 } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { SubagentTranscript } from "./lib/subagent-transcript.ts";
+import { type SubagentAttempt, SubagentStore } from "./lib/subagent-store.ts";
 import { availableModels, resolveModel } from "./lib/model-choice.ts";
 import {
   SUBAGENT_FINISHED_CHANNEL,
   SUBAGENT_SERVICE_CHANNEL,
   type SubagentCreateResult,
   type SubagentCreatedSummary,
+  type SubagentEndStatus,
   type SubagentFinishedEvent,
+  type SubagentUsage,
   type SubagentService,
   type SubagentServiceReply,
   type SubagentSpec,
@@ -57,38 +68,38 @@ const OUTPUT_CAP_BYTES = 40 * 1024;
 const KILL_GRACE_MS = 5000;
 const DEFAULT_WAIT_TIMEOUT_MS = 120_000;
 
-type Status = "running" | "completed" | "failed" | "aborted" | "destroyed";
-
-interface UsageStats {
-  input: number;
-  output: number;
-  cacheRead: number;
-  cacheWrite: number;
-  cost: number;
-  turns: number;
-}
+type Status = SubagentAttempt["status"] | "interrupted";
 
 interface SubagentHandle {
-  id: string;
-  task: string;
-  /** Resolved "provider/id", or "inherit" when the task did not pin a model. */
-  model: string;
-  cwd: string;
-  status: Status;
-  proc: ChildProcess | null;
-  messages: Message[];
-  stderr: string;
-  usage: UsageStats;
-  error?: string;
-  startedAt: number;
-  finishedAt?: number;
-  done: Promise<void>;
-  /** Whether the terminal state has been published on the shared bus. */
-  announced: boolean;
+  record: SubagentAttempt;
+  /** Present for attempts launched in this runtime, including after they settle. */
+  messages?: Message[];
+  proc?: ChildProcess;
+  stopStatus?: SubagentEndStatus;
+  done?: Promise<void>;
 }
 
-function emptyUsage(): UsageStats {
+function emptyUsage(): SubagentUsage {
   return { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, turns: 0 };
+}
+
+function pidIsAlive(pid: number | undefined): boolean {
+  if (!pid) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+}
+
+function statusOf({ record, messages }: SubagentHandle): Status {
+  if (record.status !== "running" || messages) return record.status;
+  return pidIsAlive(record.ownerPid) || pidIsAlive(record.childPid) ? "running" : "interrupted";
+}
+
+function canRetry(status: Status): boolean {
+  return status === "failed" || status === "aborted" || status === "interrupted";
 }
 
 function formatTokens(count: number): string {
@@ -98,7 +109,7 @@ function formatTokens(count: number): string {
   return `${(count / 1000000).toFixed(1)}M`;
 }
 
-function formatUsage(usage: UsageStats): string {
+function formatUsage(usage: SubagentUsage): string {
   const parts: string[] = [];
   if (usage.turns) parts.push(`${usage.turns} turns`);
   if (usage.input) parts.push(`↑${formatTokens(usage.input)}`);
@@ -107,9 +118,9 @@ function formatUsage(usage: UsageStats): string {
   return parts.join(" ");
 }
 
-function elapsedSeconds(handle: SubagentHandle): number {
-  const end = handle.finishedAt ?? Date.now();
-  return Math.round((end - handle.startedAt) / 1000);
+function elapsedSeconds(record: SubagentAttempt): number {
+  const end = record.finishedAt ?? Date.now();
+  return Math.round((end - record.startedAt) / 1000);
 }
 
 /** Compact duration: 42s, 12m09s, 1h07m. */
@@ -128,10 +139,10 @@ function shortModelLabel(model: string): string {
   return inner.split("/").pop() ?? inner;
 }
 
-/** What the subagent is doing right now, derived from its latest activity. */
-function lastActivity(handle: SubagentHandle): string {
-  for (let i = handle.messages.length - 1; i >= 0; i--) {
-    const msg = handle.messages[i];
+/** Latest activity in the browser, derived from messages already received. */
+function lastActivity(messages: Message[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const msg = messages[i];
     if (msg.role !== "assistant") continue;
     for (let j = msg.content.length - 1; j >= 0; j--) {
       const part = msg.content[j];
@@ -142,27 +153,27 @@ function lastActivity(handle: SubagentHandle): string {
   return "";
 }
 
-/** One-line summary shared by the widget and the browser's list view. */
-function widgetLine(h: SubagentHandle): string {
-  const time = formatElapsed(elapsedSeconds(h));
-  const stats =
-    h.status === "running"
-      ? `${h.usage.turns}t ↑${formatTokens(h.usage.input)} ↓${formatTokens(h.usage.output)}`
-      : formatUsage(h.usage) || "—";
-  const activity = h.status === "running" ? lastActivity(h) : "";
+/** One line per task in the browser. */
+function browserLine(handle: SubagentHandle): string {
+  const h = handle.record;
+  const status = statusOf(handle);
+  const time = status === "interrupted" ? "" : ` · ${formatElapsed(elapsedSeconds(h))}`;
+  const stats = formatUsage(h.usage);
+  const activity = status === "running" && handle.messages ? lastActivity(handle.messages) : "";
   const task = h.task.replace(/\s+/g, " ").trim();
   const preview = task.length > 48 ? `${task.slice(0, 48)}…` : task;
-  const err = h.status === "failed" && h.error ? ` — ${h.error.split("\n")[0].slice(0, 60)}` : "";
-  return `${statusIcon(h.status)} ${h.id} ${shortModelLabel(h.model)} ${stats} ${time}${activity} · ${preview}${err}`;
+  const attempt = h.attempt > 1 ? ` #${h.attempt}` : "";
+  return `${statusIcon(status)} ${h.id}${attempt} ${status} · ${shortModelLabel(h.model)}${time}${stats ? ` · ${stats}` : ""}${activity} · ${preview}`;
 }
 
 function finalOutput(messages: Message[]): string {
   for (let i = messages.length - 1; i >= 0; i--) {
     const msg = messages[i];
     if (msg.role === "assistant") {
-      for (const part of msg.content) {
-        if (part.type === "text") return part.text;
-      }
+      const text = msg.content
+        .flatMap((part) => (part.type === "text" ? [part.text] : []))
+        .join("\n");
+      if (text.trim()) return text;
     }
   }
   return "";
@@ -184,10 +195,31 @@ function statusIcon(status: Status): string {
     case "failed":
       return "✗";
     case "aborted":
-      return "◼";
+    case "interrupted":
     case "destroyed":
       return "◼";
   }
+}
+
+function renderToolText(result: AgentToolResult<unknown>, theme: Theme): Text {
+  const text = result.content.find((part) => part.type === "text");
+  return new Text(theme.fg("toolOutput", text?.text ?? "(no output)"), 0, 0);
+}
+
+function renderOutcome(
+  result: AgentToolResult<unknown>,
+  { expanded }: { expanded: boolean },
+  theme: Theme,
+): Text {
+  const details = result.details as
+    | { results: { status: Status }[]; unknown: string[] }
+    | undefined;
+  if (expanded || !details) return renderToolText(result, theme);
+  const counts = new Map<Status, number>();
+  for (const { status } of details.results) counts.set(status, (counts.get(status) ?? 0) + 1);
+  const labels = [...counts].map(([status, count]) => `${statusIcon(status)} ${count} ${status}`);
+  if (details.unknown.length) labels.push(theme.fg("error", `${details.unknown.length} unknown`));
+  return new Text(labels.join(" · ") || theme.fg("muted", "(nothing to report)"), 0, 0);
 }
 
 /** Spawn the pi binary the same way the current process was launched. */
@@ -209,7 +241,8 @@ function getPiInvocation(args: string[]): { command: string; args: string[] } {
 
 export default function (pi: ExtensionAPI) {
   const registry = new Map<string, SubagentHandle>();
-  let counter = 0;
+  let store: SubagentStore | undefined;
+  const active = new Set<SubagentHandle>();
   let lastCtx: ExtensionContext | undefined;
   /** Whether the available-model list has been injected into context this session. */
   let modelListInjected = false;
@@ -218,11 +251,59 @@ export default function (pi: ExtensionAPI) {
   const viewers = new Set<{ onUpdate(): void }>();
   /** 1s ticker so elapsed time and activity stay fresh while agents run. */
   let ticker: ReturnType<typeof setInterval> | undefined;
+  let displayedRunning: number | undefined;
 
-  function ensureTicker(): void {
-    const anyRunning = [...registry.values()].some((h) => h.status === "running");
+  function syncHandle(id: string): SubagentHandle | undefined {
+    const current = registry.get(id);
+    if (!store || current?.proc) return current;
+    const record = store.latest(id);
+    if (!record || record.status === "destroyed") {
+      registry.delete(id);
+      return undefined;
+    }
+    if (
+      current?.record.attempt === record.attempt &&
+      (current.messages || current.record.status !== "running")
+    )
+      return current;
+    const restored = { record };
+    registry.set(id, restored);
+    return restored;
+  }
+
+  function reportStorageError(error: unknown): void {
+    const text = error instanceof Error ? error.message : String(error);
+    if (lastCtx?.hasUI) lastCtx.ui.notify(text, "error");
+    else console.error(text);
+  }
+
+  function restoreRegistry(): void {
+    for (const id of store?.ids() ?? []) {
+      try {
+        syncHandle(id);
+      } catch (error) {
+        reportStorageError(error);
+      }
+    }
+  }
+
+  function readMessages(handle: SubagentHandle): Message[] {
+    return handle.messages ?? store?.messages(handle.record) ?? [];
+  }
+
+  function ensureTicker(anyRunning: boolean): void {
     if (anyRunning && ticker === undefined) {
-      ticker = setInterval(refreshWidget, 1000);
+      ticker = setInterval(() => {
+        for (const [id, handle] of registry) {
+          if (handle.messages || handle.record.status !== "running") continue;
+          try {
+            syncHandle(id);
+          } catch (error) {
+            reportStorageError(error);
+          }
+        }
+        refreshUi();
+      }, 1000);
       ticker.unref?.();
     } else if (!anyRunning && ticker !== undefined) {
       clearInterval(ticker);
@@ -230,52 +311,26 @@ export default function (pi: ExtensionAPI) {
     }
   }
 
-  function refreshWidget(): void {
+  function refreshUi(): void {
     const ctx = lastCtx;
-    ensureTicker();
+    if (!ctx) return;
+    const running = [...registry.values()].filter((h) => statusOf(h) === "running").length;
+    ensureTicker(running > 0);
     for (const viewer of viewers) viewer.onUpdate();
-    if (!ctx?.hasUI) return;
-    const handles = [...registry.values()];
-    const running = handles.filter((h) => h.status === "running").length;
-
-    if (handles.length === 0) {
-      ctx.ui.setWidget("subagent", undefined);
-      ctx.ui.setStatus("subagent", undefined);
-      return;
-    }
+    if (!ctx.hasUI || displayedRunning === running) return;
+    displayedRunning = running;
 
     ctx.ui.setStatus(
       "subagent",
-      running > 0 ? `⚙ ${running} subagent${running > 1 ? "s" : ""} — /subagents` : undefined,
+      running > 0
+        ? `⚙ ${running} subagent${running === 1 ? "" : "s"} running · /subagents`
+        : undefined,
     );
-
-    ctx.ui.setWidget("subagent", handles.map(widgetLine));
   }
 
-  /**
-   * Publish a subagent's terminal state on the shared bus. The `announced`
-   * guard keeps it to one event even when a kill races the process exit.
-   */
-  function announceFinished(handle: SubagentHandle): void {
-    if (handle.announced || handle.status === "running") return;
-    handle.announced = true;
-    const event: SubagentFinishedEvent = {
-      id: handle.id,
-      task: handle.task,
-      status: handle.status,
-      output: finalOutput(handle.messages),
-      error: handle.error,
-      usage: handle.usage,
-      startedAt: handle.startedAt,
-      finishedAt: handle.finishedAt ?? Date.now(),
-    };
-    pi.events.emit(SUBAGENT_FINISHED_CHANNEL, event);
-  }
-
-  function killHandle(handle: SubagentHandle, status: Status): void {
-    if (handle.status !== "running") return;
-    handle.status = status;
-    handle.finishedAt = Date.now();
+  function stopHandle(handle: SubagentHandle, status: SubagentEndStatus): void {
+    if (handle.stopStatus) return;
+    handle.stopStatus = status;
     const proc = handle.proc;
     if (proc && proc.exitCode === null && proc.signalCode === null) {
       proc.kill("SIGTERM");
@@ -283,104 +338,180 @@ export default function (pi: ExtensionAPI) {
         if (proc.exitCode === null && proc.signalCode === null) proc.kill("SIGKILL");
       }, KILL_GRACE_MS).unref();
     }
-    announceFinished(handle);
   }
 
-  function launch(
-    handle: SubagentHandle,
-    modelArg: string | undefined,
-    thinking: string | undefined,
-  ): void {
-    const args: string[] = ["--mode", "json", "-p", "--no-session"];
-    if (modelArg) args.push("--model", modelArg);
-    if (thinking) args.push("--thinking", thinking);
-    args.push(`Task: ${handle.task}`);
+  function launch(record: SubagentAttempt): void {
+    // Persist the task and launch options before the child can take any action.
+    store?.save(record, "reserve");
+    const args: string[] = ["--mode", "rpc", "--no-session"];
+    if (record.modelArg) args.push("--model", record.modelArg);
+    if (record.thinking) args.push("--thinking", record.thinking);
 
+    const messages: Message[] = [];
     let resolveDone!: () => void;
-    handle.done = new Promise<void>((resolve) => {
+    const done = new Promise<void>((resolve) => {
       resolveDone = resolve;
     });
+    const handle: SubagentHandle = { record, messages, done };
+    registry.set(record.id, handle);
+    active.add(handle);
+    let storageFailed = false;
+
+    const finish = (status: SubagentEndStatus) => {
+      record.status = status;
+      record.finishedAt = Date.now();
+      delete record.ownerPid;
+      delete record.childPid;
+      delete handle.proc;
+      active.delete(handle);
+      try {
+        if (store) {
+          store.save(record);
+          if (!storageFailed) delete handle.messages;
+        }
+      } catch (error) {
+        reportStorageError(error);
+      }
+      resolveDone();
+      if (!lastCtx) return;
+      const event: SubagentFinishedEvent = {
+        id: record.id,
+        task: record.task,
+        status,
+        output: finalOutput(messages),
+        error: record.error,
+        usage: record.usage,
+        startedAt: record.startedAt,
+        finishedAt: record.finishedAt,
+      };
+      pi.events.emit(SUBAGENT_FINISHED_CHANNEL, event);
+      refreshUi();
+    };
 
     const invocation = getPiInvocation(args);
     let proc: ChildProcess;
     try {
       proc = spawn(invocation.command, invocation.args, {
-        cwd: handle.cwd,
+        cwd: record.cwd,
         shell: false,
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: ["pipe", "pipe", "pipe"],
       });
     } catch (error) {
-      handle.status = "failed";
-      handle.finishedAt = Date.now();
-      handle.error = error instanceof Error ? error.message : String(error);
-      resolveDone();
-      announceFinished(handle);
-      refreshWidget();
+      record.error = error instanceof Error ? error.message : String(error);
+      queueMicrotask(() => finish("failed"));
       return;
     }
     handle.proc = proc;
 
+    const stopForStorageError = (error: unknown) => {
+      storageFailed = true;
+      record.error = `Could not save ${record.id}: ${error instanceof Error ? error.message : String(error)}`;
+      stopHandle(handle, "failed");
+    };
+    if (proc.pid && store) {
+      record.childPid = proc.pid;
+      try {
+        store.save(record);
+      } catch (error) {
+        stopForStorageError(error);
+      }
+    }
+
+    const send = (command: RpcCommand | RpcExtensionUIResponse) => {
+      proc.stdin?.write(`${JSON.stringify(command)}\n`);
+    };
     let buffer = "";
+    let settled = false;
     const processLine = (line: string) => {
       if (!line.trim()) return;
-      let event: JsonAgentSessionEvent;
+      let event: JsonAgentSessionEvent | RpcResponse | RpcExtensionUIRequest;
       try {
-        event = JSON.parse(line) as JsonAgentSessionEvent;
+        event = JSON.parse(line) as typeof event;
       } catch {
+        return;
+      }
+      if (!event || typeof event !== "object") return;
+      if (event.type === "extension_ui_request") {
+        // A background worker has no user to answer dialogs.
+        if (["select", "confirm", "input", "editor"].includes(event.method)) {
+          send({ type: "extension_ui_response", id: event.id, cancelled: true });
+        }
+        return;
+      }
+      if (event.type === "agent_settled") {
+        settled = true;
+        if (event.aborted) record.error ??= "Subagent run was aborted";
+        proc.stdin?.end();
+        return;
+      }
+      if (event.type === "response" && event.id === "task" && event.command === "prompt") {
+        if (event.success && event.data.disposition !== "handled") return;
+        record.error ??= event.success
+          ? "An extension handled the subagent prompt before it reached the model"
+          : event.error;
+        proc.stdin?.end();
         return;
       }
       if (event.type !== "message_end") return;
       const msg = event.message;
       if (msg.role !== "user" && msg.role !== "assistant" && msg.role !== "toolResult") return;
       const message = msg as Message;
-      handle.messages.push(message);
+      messages.push(message);
       if (message.role === "assistant") {
-        handle.usage.turns++;
-        handle.usage.input += message.usage.input;
-        handle.usage.output += message.usage.output;
-        handle.usage.cacheRead += message.usage.cacheRead;
-        handle.usage.cacheWrite += message.usage.cacheWrite;
-        handle.usage.cost += message.usage.cost.total;
-        if (message.stopReason === "error") {
-          handle.error = message.errorMessage ?? "model error";
+        record.usage.turns++;
+        record.usage.input += message.usage.input;
+        record.usage.output += message.usage.output;
+        record.usage.cacheRead += message.usage.cacheRead;
+        record.usage.cacheWrite += message.usage.cacheWrite;
+        record.usage.cost += message.usage.cost.total;
+        if (!handle.stopStatus) {
+          record.error =
+            message.stopReason === "error" ? (message.errorMessage ?? "model error") : undefined;
         }
       }
-      refreshWidget();
+      if (handle.stopStatus !== "failed") {
+        try {
+          store?.appendMessage(record, message);
+        } catch (error) {
+          stopForStorageError(error);
+        }
+      }
+      refreshUi();
     };
 
-    proc.stdout?.on("data", (data) => {
-      buffer += data.toString();
+    proc.stdout?.setEncoding("utf8").on("data", (data: string) => {
+      buffer += data;
       const lines = buffer.split("\n");
-      buffer = lines.pop() || "";
+      buffer = lines.pop() ?? "";
       for (const line of lines) processLine(line);
     });
-    proc.stderr?.on("data", (data) => {
-      handle.stderr += data.toString();
+    proc.stderr?.setEncoding("utf8").on("data", (data: string) => {
+      record.stderr = (record.stderr + data).slice(-OUTPUT_CAP_BYTES);
     });
     proc.on("error", (error) => {
-      handle.error = `spawn failed: ${error.message}`;
+      record.error ??= `spawn failed: ${error.message}`;
     });
     proc.on("close", (code, signal) => {
       if (buffer.trim()) processLine(buffer);
-      if (handle.status === "running") {
-        handle.finishedAt = Date.now();
-        if (signal) {
-          handle.status = "failed";
-          handle.error ||= `terminated by signal ${signal}`;
-        } else if (code !== 0) {
-          handle.status = "failed";
-          handle.error ||= `exited with code ${code}${handle.stderr.trim() ? `: ${handle.stderr.trim().slice(0, 200)}` : ""}`;
-        } else if (handle.error) {
-          handle.status = "failed";
-        } else {
-          handle.status = "completed";
-        }
+      if (handle.stopStatus) {
+        finish(handle.stopStatus);
+        return;
       }
-      handle.proc = null;
-      resolveDone();
-      announceFinished(handle);
-      refreshWidget();
+      if (signal || code !== 0) {
+        const stderr = record.stderr.trim().slice(0, 200);
+        record.error ??= signal
+          ? `terminated by signal ${signal}`
+          : `exited with code ${code}${stderr ? `: ${stderr}` : ""}`;
+      }
+      if (!settled) record.error ??= "Subagent exited before the run settled";
+      finish(record.error ? "failed" : "completed");
     });
+
+    // The RPC worker shuts down on stdin EOF, including when this runtime dies.
+    proc.stdin?.on("error", (error) => {
+      if ((error as NodeJS.ErrnoException).code !== "EPIPE") record.error ??= error.message;
+    });
+    if (!handle.stopStatus) send({ type: "prompt", id: "task", message: `Task: ${record.task}` });
   }
 
   /**
@@ -412,25 +543,34 @@ export default function (pi: ExtensionAPI) {
         thinking = ctx.thinkingLevel;
       }
 
-      const handle: SubagentHandle = {
-        id: `sa-${++counter}`,
-        task: spec.task,
-        model: modelLabel,
-        cwd: spec.cwd ? path.resolve(ctx.cwd, spec.cwd) : ctx.cwd,
-        status: "running",
-        proc: null,
-        messages: [],
-        stderr: "",
-        usage: emptyUsage(),
-        startedAt: Date.now(),
-        done: Promise.resolve(),
-        announced: false,
-      };
-      launch(handle, modelArg, thinking);
-      registry.set(handle.id, handle);
-      created.push({ id: handle.id, model: handle.model, task: handle.task, cwd: handle.cwd });
+      try {
+        let id: string;
+        do {
+          id = `sa-${randomBytes(6).toString("hex")}`;
+        } while (registry.has(id) || (store && !store.reserveId(id)));
+        const cwd = spec.cwd ? path.resolve(ctx.cwd, spec.cwd) : ctx.cwd;
+        launch({
+          id,
+          attempt: 1,
+          task: spec.task,
+          model: modelLabel,
+          modelArg,
+          thinking,
+          cwd,
+          status: "running",
+          ownerPid: process.pid,
+          stderr: "",
+          usage: emptyUsage(),
+          startedAt: Date.now(),
+        });
+        created.push({ id, model: modelLabel, task: spec.task, cwd });
+      } catch (error) {
+        failures.push(
+          `task ${JSON.stringify(spec.task.slice(0, 50))}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
     }
-    refreshWidget();
+    refreshUi();
     return { created, failures };
   }
 
@@ -452,29 +592,92 @@ export default function (pi: ExtensionAPI) {
   function lookup(ids: string[]): { found: SubagentHandle[]; unknown: string[] } {
     const found: SubagentHandle[] = [];
     const unknown: string[] = [];
-    for (const id of ids) {
-      const handle = registry.get(id);
+    for (const id of new Set(ids)) {
+      const handle = syncHandle(id);
       if (handle) found.push(handle);
       else unknown.push(id);
     }
     return { found, unknown };
   }
 
-  function describeHandle(handle: SubagentHandle, includeOutput: boolean): string {
-    const head =
-      `${statusIcon(handle.status)} ${handle.id} [${handle.model}] ${handle.status} — ${formatUsage(handle.usage)} ${elapsedSeconds(handle)}s`.trim();
-    if (!includeOutput) return head;
-    if (handle.status === "running") {
-      return `${head}\n(still running; final output not available yet)`;
+  function retrySubagent(id: string): number {
+    const handle = syncHandle(id);
+    if (!handle) throw new Error(`${id} is unknown`);
+    const status = statusOf(handle);
+    if (!canRetry(status)) throw new Error(`${id} is ${status}`);
+    const { task, model, modelArg, thinking, cwd, attempt } = handle.record;
+    if (modelArg && lastCtx && !availableModels(lastCtx).includes(modelArg)) {
+      throw new Error(`${id} cannot retry because ${modelArg} is unavailable`);
     }
-    const out = finalOutput(handle.messages);
-    const err = handle.error ? `\nError: ${handle.error}` : "";
-    return `${head}${err}\n\n${truncate(out || handle.stderr.trim() || "(no output)")}`;
+    launch({
+      id,
+      attempt: attempt + 1,
+      task,
+      model,
+      modelArg,
+      thinking,
+      cwd,
+      status: "running",
+      ownerPid: process.pid,
+      startedAt: Date.now(),
+      stderr: "",
+      usage: emptyUsage(),
+    });
+    refreshUi();
+    return attempt + 1;
   }
 
-  function unknownIdNote(unknown: string[]): string {
-    const known = [...registry.keys()].join(", ") || "none";
-    return `Unknown subagent id(s): ${unknown.join(", ")}. Live ids: ${known}.`;
+  function destroySubagent(id: string): void {
+    const handle = syncHandle(id);
+    if (!handle) throw new Error(`${id} is unknown`);
+    if (statusOf(handle) === "running" && !handle.proc) {
+      throw new Error(`${id} is still running outside this Pi runtime`);
+    }
+    store?.save(
+      {
+        ...handle.record,
+        attempt: handle.record.attempt + 1,
+        status: "destroyed",
+        ownerPid: undefined,
+        childPid: undefined,
+        finishedAt: Date.now(),
+      },
+      "reserve",
+    );
+    if (handle.proc) stopHandle(handle, "destroyed");
+    registry.delete(id);
+    refreshUi();
+  }
+
+  function collectResults(ids: string[]) {
+    const { found, unknown } = lookup(ids);
+    const lines: string[] = [];
+    if (unknown.length) lines.push(`Unknown subagent id(s): ${unknown.join(", ")}.`);
+    const results = found.map((handle) => {
+      const { id, attempt, model, stderr, usage } = handle.record;
+      const status = statusOf(handle);
+      const elapsed = status === "interrupted" ? "" : ` ${elapsedSeconds(handle.record)}s`;
+      const stats = formatUsage(usage);
+      const error =
+        status === "interrupted"
+          ? "The previous Pi runtime ended before recording a result."
+          : handle.record.error;
+      const output = status === "running" ? undefined : finalOutput(readMessages(handle));
+      let text = `${statusIcon(status)} ${id} attempt #${attempt} [${model}] ${status}${elapsed}${stats ? ` · ${stats}` : ""}`;
+      if (error) text += `\nError: ${error}`;
+      if (canRetry(status)) text += "\nUse subagent_retry to start a new attempt.";
+      if (status !== "running") {
+        const label = status === "completed" ? "" : "Partial output:\n";
+        text += `\n\n${label}${truncate(output || stderr.trim() || "(no output)")}`;
+      }
+      lines.push(text);
+      return { id, attempt, status, output, error, usage };
+    });
+    refreshUi();
+    return {
+      content: [{ type: "text" as const, text: lines.join("\n\n") || "(nothing to report)" }],
+      details: { results, unknown, isError: results.length === 0 && unknown.length > 0 },
+    };
   }
 
   function markErrorResult(details: unknown): { isError: true } | undefined {
@@ -484,13 +687,21 @@ export default function (pi: ExtensionAPI) {
   pi.on("session_start", async (_event, ctx) => {
     lastCtx = ctx;
     modelListInjected = false;
+    displayedRunning = undefined;
     registry.clear();
-    counter = 0;
-    refreshWidget();
+    const sessionFile = ctx.sessionManager.getSessionFile();
+    store = sessionFile ? new SubagentStore(sessionFile) : undefined;
+    restoreRegistry();
+    refreshUi();
   });
 
   pi.on("session_shutdown", async () => {
-    for (const handle of registry.values()) killHandle(handle, "aborted");
+    lastCtx?.ui.setStatus("subagent", undefined);
+    lastCtx = undefined;
+    ensureTicker(false);
+    const handles = [...active];
+    for (const handle of handles) stopHandle(handle, "aborted");
+    await Promise.all(handles.map((handle) => handle.done));
   });
 
   pi.on("tool_result", (event) => {
@@ -511,7 +722,7 @@ export default function (pi: ExtensionAPI) {
     description: [
       "Spawn background subagents (isolated `pi` processes) and return their ids immediately.",
       "Pass several tasks to run them in parallel.",
-      "Use subagent_wait / subagent_result / subagent_destroy with the returned ids for follow-up.",
+      "Use subagent_wait or subagent_result to follow up. Use subagent_retry to retry a failed or interrupted task.",
     ].join(" "),
     parameters: Type.Object({
       tasks: Type.Array(
@@ -572,42 +783,65 @@ export default function (pi: ExtensionAPI) {
       };
     },
 
-    renderCall(args, theme) {
+    renderCall(args, theme, { expanded }) {
       let text =
         theme.fg("toolTitle", theme.bold("subagent_create ")) +
         theme.fg("accent", `${args.tasks?.length ?? 0} task(s)`);
-      for (const t of (args.tasks ?? []).slice(0, 4)) {
-        const preview = t.task.split("\n")[0];
-        const model = t.model ? theme.fg("warning", ` [${t.model}]`) : "";
-        text += `\n  ${theme.fg("dim", preview.length > 60 ? `${preview.slice(0, 60)}...` : preview)}${model}`;
-      }
-      if ((args.tasks?.length ?? 0) > 4) {
-        text += `\n  ${theme.fg("muted", `... +${args.tasks.length - 4} more`)}`;
+      if (expanded) {
+        for (const task of args.tasks ?? []) {
+          const model = task.model ? ` [${task.model}]` : "";
+          text += `\n  ${theme.fg("dim", `${task.task}${model}`)}`;
+        }
       }
       return new Text(text, 0, 0);
     },
 
-    renderResult(result, _options, theme) {
+    renderResult(result, { expanded }, theme) {
       const details = result.details as
-        | { created: { id: string; model: string; task: string }[]; failures: string[] }
+        | { created: { id: string }[]; failures?: string[] }
         | undefined;
-      if (!details) {
-        const text = result.content[0];
-        return new Text(text?.type === "text" ? text.text : "(no output)", 0, 0);
-      }
-      let text = "";
-      for (const c of details.created) {
-        text += `${theme.fg("success", "✓")} ${theme.fg("accent", c.id)} ${theme.fg("muted", c.model)}\n`;
-      }
-      for (const f of details.failures) {
-        text += `${theme.fg("error", "✗")} ${theme.fg("error", f)}\n`;
-      }
-      return new Text(text.trimEnd() || theme.fg("muted", "(nothing created)"), 0, 0);
+      if (expanded || !details?.failures) return renderToolText(result, theme);
+      const parts: string[] = [];
+      if (details.created.length)
+        parts.push(theme.fg("success", details.created.map(({ id }) => id).join(", ")));
+      if (details.failures.length)
+        parts.push(theme.fg("error", `${details.failures.length} failed to start`));
+      return new Text(parts.join(" · ") || theme.fg("muted", "(nothing created)"), 0, 0);
     },
   });
 
-  const IdsParam = Type.Array(Type.String({ description: 'Subagent id, e.g. "sa-1"' }), {
-    minItems: 1,
+  const IdsParam = Type.Array(
+    Type.String({ description: "Subagent ID returned by subagent_create" }),
+    {
+      minItems: 1,
+    },
+  );
+
+  pi.registerTool({
+    name: "subagent_retry",
+    label: "Subagent Retry",
+    description:
+      "Explicitly start a fresh attempt for a failed, aborted, or interrupted subagent. Keeps the task ID, original prompt, working directory, and launch options. Works after resuming a saved session.",
+    parameters: Type.Object({ ids: IdsParam }),
+
+    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      lastCtx = ctx;
+      const retried: { id: string; attempt: number }[] = [];
+      const failures: string[] = [];
+      for (const id of new Set(params.ids)) {
+        try {
+          retried.push({ id, attempt: retrySubagent(id) });
+        } catch (error) {
+          failures.push(error instanceof Error ? error.message : String(error));
+        }
+      }
+      const lines = retried.map(({ id, attempt }) => `${id} started attempt #${attempt}`);
+      lines.push(...failures);
+      return {
+        content: [{ type: "text", text: lines.join("\n") }],
+        details: { retried, failures, isError: retried.length === 0 },
+      };
+    },
   });
 
   pi.registerTool({
@@ -624,52 +858,18 @@ export default function (pi: ExtensionAPI) {
 
     async execute(_toolCallId, params, signal, _onUpdate, ctx) {
       lastCtx = ctx;
-      const { found, unknown } = lookup(params.ids);
-      const pending = found.filter((h) => h.status === "running");
-      const timeout = params.timeout_ms ?? DEFAULT_WAIT_TIMEOUT_MS;
-
-      if (pending.length > 0) {
-        await Promise.race([
-          Promise.allSettled(pending.map((h) => h.done)),
-          new Promise<"timeout" | "aborted">((resolve) => {
-            const timer = setTimeout(() => resolve("timeout"), timeout);
-            signal?.addEventListener(
-              "abort",
-              () => {
-                clearTimeout(timer);
-                resolve("aborted");
-              },
-              { once: true },
-            );
-          }),
-        ]);
+      const deadline = performance.now() + (params.timeout_ms ?? DEFAULT_WAIT_TIMEOUT_MS);
+      while (!signal?.aborted) {
+        const remaining = deadline - performance.now();
+        if (remaining <= 0 || !lookup(params.ids).found.some((h) => statusOf(h) === "running"))
+          break;
+        try {
+          await delay(Math.min(remaining, 200), undefined, { signal });
+        } catch (error) {
+          if (!signal?.aborted) throw error;
+        }
       }
-      refreshWidget();
-
-      const lines: string[] = [];
-      if (unknown.length > 0) lines.push(unknownIdNote(unknown), "");
-      const stillRunning = found.filter((h) => h.status === "running");
-      for (const h of found.filter((h) => h.status !== "running")) {
-        lines.push(describeHandle(h, true), "");
-      }
-      if (stillRunning.length > 0) {
-        lines.push(
-          `Still running after wait: ${stillRunning.map((h) => `${h.id} (${h.usage.turns} turns, ${elapsedSeconds(h)}s)`).join(", ")}. Call subagent_wait again or subagent_result to peek.`,
-        );
-      }
-      return {
-        content: [{ type: "text", text: lines.join("\n").trim() || "(nothing to report)" }],
-        details: {
-          results: found.map((h) => ({
-            id: h.id,
-            status: h.status,
-            output: finalOutput(h.messages),
-            error: h.error,
-            usage: h.usage,
-          })),
-          unknown,
-        },
-      };
+      return collectResults(params.ids);
     },
 
     renderCall(args, theme) {
@@ -683,26 +883,7 @@ export default function (pi: ExtensionAPI) {
       );
     },
 
-    renderResult(result, _options, theme) {
-      const details = result.details as
-        | { results: { id: string; status: Status; error?: string }[]; unknown: string[] }
-        | undefined;
-      if (!details) {
-        const text = result.content[0];
-        return new Text(text?.type === "text" ? text.text : "(no output)", 0, 0);
-      }
-      const lines = details.results.map((r) => {
-        const icon =
-          r.status === "completed"
-            ? theme.fg("success", "✓")
-            : r.status === "running"
-              ? theme.fg("warning", "⏳")
-              : theme.fg("error", "✗");
-        return `${icon} ${theme.fg("accent", r.id)} ${theme.fg("muted", r.status)}${r.error ? theme.fg("error", ` — ${r.error.split("\n")[0].slice(0, 60)}`) : ""}`;
-      });
-      for (const id of details.unknown) lines.push(theme.fg("error", `✗ ${id} unknown`));
-      return new Text(lines.join("\n") || theme.fg("muted", "(nothing)"), 0, 0);
-    },
+    renderResult: renderOutcome,
   });
 
   pi.registerTool({
@@ -714,23 +895,7 @@ export default function (pi: ExtensionAPI) {
 
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       lastCtx = ctx;
-      const { found, unknown } = lookup(params.ids);
-      const lines: string[] = [];
-      if (unknown.length > 0) lines.push(unknownIdNote(unknown), "");
-      for (const h of found) lines.push(describeHandle(h, true), "");
-      return {
-        content: [{ type: "text", text: lines.join("\n").trim() || "(nothing to report)" }],
-        details: {
-          results: found.map((h) => ({
-            id: h.id,
-            status: h.status,
-            output: h.status === "running" ? undefined : finalOutput(h.messages),
-            error: h.error,
-            usage: h.usage,
-          })),
-          unknown,
-        },
-      };
+      return collectResults(params.ids);
     },
 
     renderCall(args, theme) {
@@ -742,17 +907,7 @@ export default function (pi: ExtensionAPI) {
       );
     },
 
-    renderResult(result, _options, theme) {
-      const text = result.content[0];
-      const raw = text?.type === "text" ? text.text : "(no output)";
-      const preview = raw.split("\n").slice(0, 12).join("\n");
-      return new Text(
-        theme.fg("toolOutput", preview) +
-          (raw.split("\n").length > 12 ? theme.fg("muted", "\n(Ctrl+O to expand)") : ""),
-        0,
-        0,
-      );
-    },
+    renderResult: renderOutcome,
   });
 
   pi.registerTool({
@@ -764,18 +919,21 @@ export default function (pi: ExtensionAPI) {
 
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       lastCtx = ctx;
-      const { found, unknown } = lookup(params.ids);
-      const lines: string[] = [];
-      for (const h of found) {
-        killHandle(h, "destroyed");
-        registry.delete(h.id);
-        lines.push(`◼ ${h.id} destroyed`);
+      const destroyed: string[] = [];
+      const failures: string[] = [];
+      for (const id of new Set(params.ids)) {
+        try {
+          destroySubagent(id);
+          destroyed.push(id);
+        } catch (error) {
+          failures.push(error instanceof Error ? error.message : String(error));
+        }
       }
-      if (unknown.length > 0) lines.push(unknownIdNote(unknown));
-      refreshWidget();
+      const lines = destroyed.map((id) => `◼ ${id} destroyed`);
+      lines.push(...failures);
       return {
         content: [{ type: "text", text: lines.join("\n") }],
-        details: { destroyed: found.map((h) => h.id), unknown, isError: found.length === 0 },
+        details: { destroyed, failures, isError: destroyed.length === 0 },
       };
     },
 
@@ -788,26 +946,12 @@ export default function (pi: ExtensionAPI) {
       );
     },
 
-    renderResult(result, _options, theme) {
-      const details = result.details as { destroyed: string[]; unknown: string[] } | undefined;
-      if (!details) {
-        const text = result.content[0];
-        return new Text(text?.type === "text" ? text.text : "(no output)", 0, 0);
-      }
-      const lines = details.destroyed.map(
-        (id) =>
-          `${theme.fg("muted", "◼")} ${theme.fg("accent", id)} ${theme.fg("muted", "destroyed")}`,
-      );
-      for (const id of details.unknown) lines.push(theme.fg("error", `✗ ${id} unknown`));
-      return new Text(lines.join("\n") || theme.fg("muted", "(nothing destroyed)"), 0, 0);
-    },
+    renderResult: (result, _options, theme) => renderToolText(result, theme),
   });
 
   // ---------------------------------------------------------------------------
   // Interactive browser: `/subagents` or ctrl+shift+s.
-  // The list shows one widgetLine per handle; pressing enter opens the full
-  // transcript (task, usage, every message, tool calls and results) in a
-  // full-screen overlay. Closing it restores the selection in the list.
+  // Enter opens the selected attempt's transcript in a full-screen overlay.
   // ---------------------------------------------------------------------------
 
   // Pi exposes renderer resolution as middleware. Remember the presentation it
@@ -820,12 +964,13 @@ export default function (pi: ExtensionAPI) {
   });
 
   class SubagentBrowser {
-    private selected = 0;
+    private selectedId?: string;
+    private error?: string;
 
     constructor(
-      private tui: { requestRender(): void },
+      private tui: TUI,
       private theme: Theme,
-      private openDetail: (id: string) => void,
+      private openDetail: (handle: SubagentHandle) => void,
       private done: () => void,
     ) {}
 
@@ -837,7 +982,14 @@ export default function (pi: ExtensionAPI) {
     invalidate(): void {}
 
     private handles(): SubagentHandle[] {
-      return [...registry.values()];
+      return [...registry.values()].sort((a, b) => b.record.startedAt - a.record.startedAt);
+    }
+
+    private selectedIndex(handles: SubagentHandle[]): number {
+      return Math.max(
+        0,
+        handles.findIndex(({ record }) => record.id === this.selectedId),
+      );
     }
 
     handleInput(data: string): void {
@@ -847,22 +999,29 @@ export default function (pi: ExtensionAPI) {
       }
       const handles = this.handles();
       if (handles.length === 0) return;
+      const selected = this.selectedIndex(handles);
+      const handle = handles[selected];
+      const { id } = handle.record;
+      this.selectedId = id;
+      this.error = undefined;
       if (matchesKey(data, "up") || data === "k") {
-        this.selected = (this.selected - 1 + handles.length) % handles.length;
+        this.selectedId = handles[(selected - 1 + handles.length) % handles.length].record.id;
       } else if (matchesKey(data, "down") || data === "j") {
-        this.selected = (this.selected + 1) % handles.length;
+        this.selectedId = handles[(selected + 1) % handles.length].record.id;
       } else if (matchesKey(data, "return") || matchesKey(data, "enter")) {
-        const h = handles[this.selected];
-        if (!h) return;
-        this.openDetail(h.id);
+        this.openDetail(handle);
         return;
-      } else if (data === "d") {
-        const h = handles[this.selected];
-        if (!h) return;
-        killHandle(h, "destroyed");
-        registry.delete(h.id);
-        this.selected = Math.min(this.selected, Math.max(0, this.handles().length - 1));
-        refreshWidget();
+      } else if (data === "d" || data === "r") {
+        try {
+          if (data === "r") {
+            retrySubagent(id);
+          } else {
+            destroySubagent(id);
+            this.selectedId = (handles[selected + 1] ?? handles[selected - 1])?.record.id;
+          }
+        } catch (error) {
+          this.error = error instanceof Error ? error.message : String(error);
+        }
       } else {
         return;
       }
@@ -878,11 +1037,16 @@ export default function (pi: ExtensionAPI) {
       if (handles.length === 0) {
         lines.push(th.fg("muted", "  (none yet)"));
       }
-      handles.forEach((h, i) => {
-        const cursor = i === this.selected ? th.fg("accent", "▸ ") : "  ";
-        lines.push(cursor + widgetLine(h));
-      });
-      lines.push("", th.fg("dim", "↑/↓ move · enter details · d destroy · esc close"));
+      const selected = this.selectedIndex(handles);
+      const page = Math.max(1, this.tui.terminal.rows - 6);
+      const start = Math.max(0, Math.min(selected - Math.floor(page / 2), handles.length - page));
+      for (const [index, handle] of handles.slice(start, start + page).entries()) {
+        const cursor = start + index === selected ? th.fg("accent", "▸ ") : "  ";
+        lines.push(cursor + browserLine(handle));
+      }
+      if (this.error) lines.push(th.fg("error", this.error.split("\n")[0]));
+      const retry = handles[selected] && canRetry(statusOf(handles[selected])) ? " · r retry" : "";
+      lines.push("", th.fg("dim", `↑/↓ move · enter details${retry} · d destroy · esc close`));
       return lines.map((l) => truncateToWidth(l, width));
     }
   }
@@ -895,9 +1059,11 @@ export default function (pi: ExtensionAPI) {
     private bodyTop = 0;
     private lines: readonly string[] = [];
     private blockStarts: number[] = [];
+    private loadedRecord?: SubagentAttempt;
+    private transcriptError?: string;
 
     constructor(
-      private id: string,
+      private handle: SubagentHandle,
       private tui: TUI,
       private theme: Theme,
       private keys: KeybindingsManager,
@@ -968,14 +1134,22 @@ export default function (pi: ExtensionAPI) {
       const th = this.theme;
       const rows = Math.max(1, this.tui.terminal.rows);
       const inner = Math.max(1, width - 2);
-      const h = registry.get(this.id);
-      if (!h)
-        return [
-          truncateToWidth(`${this.id} is gone · esc back`, width),
-          ...Array<string>(rows - 1).fill(""),
-        ];
+      const current = registry.get(this.handle.record.id);
+      if (current?.record.attempt === this.handle.record.attempt) this.handle = current;
+      const h = this.handle.record;
+      const status = statusOf(this.handle);
 
-      this.transcript.sync(h.messages);
+      if (this.handle.messages) {
+        this.transcript.sync(this.handle.messages);
+      } else if (this.loadedRecord !== h) {
+        this.loadedRecord = h;
+        try {
+          this.transcript.sync(readMessages(this.handle));
+          this.transcriptError = undefined;
+        } catch (error) {
+          this.transcriptError = error instanceof Error ? error.message : String(error);
+        }
+      }
       const lines = this.transcript.render(inner);
       if (lines !== this.lines || this.width !== inner) {
         const anchor = this.blockStarts.findLastIndex((start) => start <= this.scroll);
@@ -997,16 +1171,16 @@ export default function (pi: ExtensionAPI) {
         this.width = inner;
       }
 
+      const duration = status === "interrupted" ? undefined : formatElapsed(elapsedSeconds(h));
+      const stats = [duration, formatUsage(h.usage)].filter(Boolean).join(" · ");
       const header = [
-        th.fg("accent", th.bold(h.id)) + `  ${h.status} · ${h.model}`,
-        th.fg(
-          "muted",
-          `${formatElapsed(elapsedSeconds(h))} · ${formatUsage(h.usage) || "0 turns"}`,
-        ),
+        th.fg("accent", th.bold(h.id)) + `  attempt #${h.attempt} · ${status} · ${h.model}`,
+        ...(stats ? [th.fg("muted", stats)] : []),
         th.fg("muted", h.task.replace(/\s+/g, " ").trim()),
         th.fg("border", "─".repeat(inner)),
       ];
-      if (h.error) header.splice(1, 0, th.fg("error", h.error.split("\n")[0]));
+      const error = this.transcriptError ?? h.error;
+      if (error) header.splice(1, 0, th.fg("error", error.split("\n")[0]));
       const help = `esc back · v ${this.transcript.expanded ? "collapse" : "expand"} · ↑↓ scroll · space/b page · g/G top/end`;
       const helpLines = wrapTextWithAnsi(help, inner);
       // On short terminals reserve a body row before optional metadata and hints.
@@ -1024,7 +1198,7 @@ export default function (pi: ExtensionAPI) {
         : "0 lines";
       const footer = th.fg(
         "muted",
-        position + (h.status === "running" && this.follow ? " · following" : ""),
+        position + (status === "running" && this.follow ? " · following" : ""),
       );
       return [...header, ...body, footer, ...hints.map((line) => th.fg("muted", line))]
         .slice(0, rows)
@@ -1033,18 +1207,18 @@ export default function (pi: ExtensionAPI) {
   }
 
   /** Open the transcript of one subagent in a floating overlay above the list. */
-  function openDetailView(ctx: ExtensionContext, id: string): void {
+  function openDetailView(ctx: ExtensionContext, handle: SubagentHandle): void {
     let detail: SubagentDetail | undefined;
     const settled = ctx.ui.custom<undefined>(
       (tui, theme, keys, done) => {
         const transcript = new SubagentTranscript(
           tui,
-          registry.get(id)?.cwd ?? ctx.cwd,
+          handle.record.cwd,
           pi.getSettings(),
           toolRenderers,
           ctx.ui.getToolsExpanded(),
         );
-        detail = new SubagentDetail(id, tui, theme, keys, transcript, () => done(undefined));
+        detail = new SubagentDetail(handle, tui, theme, keys, transcript, () => done(undefined));
         viewers.add(detail);
         return detail;
       },
@@ -1064,15 +1238,17 @@ export default function (pi: ExtensionAPI) {
   }
 
   async function showBrowser(ctx: ExtensionContext): Promise<void> {
-    if (!ctx.hasUI) return;
+    if (ctx.mode !== "tui") return;
     lastCtx = ctx;
+    restoreRegistry();
+    refreshUi();
     let browser: SubagentBrowser | undefined;
     try {
       await ctx.ui.custom<undefined>((tui, theme, _keybindings, done) => {
         browser = new SubagentBrowser(
           tui,
           theme,
-          (id) => openDetailView(ctx, id),
+          (handle) => openDetailView(ctx, handle),
           () => done(undefined),
         );
         viewers.add(browser);

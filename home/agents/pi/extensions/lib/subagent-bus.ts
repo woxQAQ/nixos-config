@@ -59,7 +59,7 @@ export interface SubagentUsage {
   turns: number;
 }
 
-/** Published once per subagent when it reaches a terminal state. */
+/** Published once per live attempt when it reaches a terminal state. */
 export interface SubagentFinishedEvent {
   id: string;
   task: string;
