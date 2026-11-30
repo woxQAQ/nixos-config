@@ -23,14 +23,15 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Message } from "@earendil-works/pi-ai";
 import {
-  getMarkdownTheme,
+  type KeybindingsManager,
+  type ToolRenderers,
   type ExtensionAPI,
   type ExtensionContext,
   type JsonAgentSessionEvent,
   type Theme,
 } from "@earendil-works/pi-coding-agent";
 import {
-  Markdown,
+  type TuiMouseEvent,
   matchesKey,
   Text,
   truncateToWidth,
@@ -38,6 +39,7 @@ import {
   wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
+import { SubagentTranscript } from "./lib/subagent-transcript.ts";
 import { availableModels, resolveModel } from "./lib/model-choice.ts";
 import {
   SUBAGENT_FINISHED_CHANNEL,
@@ -808,56 +810,14 @@ export default function (pi: ExtensionAPI) {
   // full-screen overlay. Closing it restores the selection in the list.
   // ---------------------------------------------------------------------------
 
-  function messageText(msg: Message): string {
-    const content = msg.content;
-    if (typeof content === "string") return content;
-    if (!Array.isArray(content)) return "";
-    const parts: string[] = [];
-    for (const part of content) {
-      if (part.type === "text") parts.push(part.text);
-      else if (part.type === "thinking") parts.push(`[thinking] ${part.thinking}`);
-      else if (part.type === "image") parts.push("[image]");
-    }
-    return parts.join("\n");
-  }
-
-  function renderMessage(msg: Message, theme: Theme, width: number, expanded: boolean): string[] {
-    const lines: string[] = [];
-    const markdown = (text: string) => {
-      for (const line of new Markdown(text, 0, 0, getMarkdownTheme()).render(width))
-        lines.push(line);
-    };
-    if (msg.role === "toolResult") {
-      const color = msg.isError ? "error" : "muted";
-      lines.push(theme.fg(color, `${msg.toolName} · ${msg.isError ? "error" : "result"}`));
-      const output = (messageText(msg) || "(empty)").split("\n");
-      for (const line of expanded ? output : output.slice(0, 8)) {
-        for (const row of wrapTextWithAnsi(line, width)) lines.push(theme.fg("toolOutput", row));
-      }
-      if (!expanded && output.length > 8)
-        lines.push(theme.fg("muted", `… ${output.length - 8} more lines`));
-    } else if (msg.role === "user") {
-      lines.push(theme.fg("accent", theme.bold("User")));
-      markdown(messageText(msg) || "(empty)");
-    } else if (msg.role === "assistant") {
-      lines.push(theme.fg("success", theme.bold("Assistant")));
-      for (const part of msg.content) {
-        if (part.type === "text") markdown(part.text);
-        else if (part.type === "thinking" && part.thinking.trim()) {
-          lines.push(theme.fg("muted", expanded ? "Thinking" : "Thinking (collapsed)"));
-          if (expanded) markdown(part.thinking);
-        } else if (part.type === "toolCall") {
-          lines.push(theme.fg("warning", `▶ ${part.name}`));
-          const args = JSON.stringify(part.arguments ?? {}, null, expanded ? 2 : undefined);
-          if (expanded) {
-            for (const row of wrapTextWithAnsi(args, width))
-              lines.push(theme.fg("toolOutput", row));
-          } else lines.push(theme.fg("muted", truncateToWidth(args, width)));
-        }
-      }
-    }
-    return lines;
-  }
+  // Pi exposes renderer resolution as middleware. Remember the presentation it
+  // supplies when a tool is drawn in this session, including extension tools.
+  const toolRenderers = new Map<string, ToolRenderers>();
+  pi.registerToolRenderer((name, next) => {
+    const renderer = next();
+    if (renderer) toolRenderers.set(name, renderer);
+    return renderer;
+  });
 
   class SubagentBrowser {
     private selected = 0;
@@ -930,16 +890,18 @@ export default function (pi: ExtensionAPI) {
   class SubagentDetail {
     private scroll = 0;
     private follow = true;
-    private expanded = false;
     private page = 1;
     private width = 0;
-    private lines: string[] = [];
-    private messageStarts: number[] = [];
+    private bodyTop = 0;
+    private lines: readonly string[] = [];
+    private blockStarts: number[] = [];
 
     constructor(
       private id: string,
       private tui: TUI,
       private theme: Theme,
+      private keys: KeybindingsManager,
+      private transcript: SubagentTranscript,
       private done: () => void,
     ) {}
 
@@ -948,7 +910,7 @@ export default function (pi: ExtensionAPI) {
     }
 
     invalidate(): void {
-      this.width = 0;
+      this.transcript.invalidate();
     }
 
     private scrollBy(delta: number): void {
@@ -957,10 +919,20 @@ export default function (pi: ExtensionAPI) {
       this.follow = delta > 0 && this.scroll === end;
     }
 
-    handleMouse(event: { type: string; wheelDelta?: number }) {
-      if (event.type !== "wheel" || !event.wheelDelta) return;
-      this.scrollBy(event.wheelDelta);
-      return { handled: true };
+    handleMouse(event: TuiMouseEvent) {
+      if (event.type === "wheel" && event.wheelDelta) {
+        this.scrollBy(event.wheelDelta);
+        return { handled: true };
+      }
+      const row = event.y - this.bodyTop;
+      if (row < 0 || row >= this.page || event.x < 1 || event.x > this.width) return;
+      return this.transcript.handleMouse({
+        ...event,
+        x: event.x - 1,
+        y: this.scroll + row,
+        width: this.width,
+        height: this.lines.length,
+      });
     }
 
     handleInput(data: string): void {
@@ -969,8 +941,12 @@ export default function (pi: ExtensionAPI) {
         return;
       }
       if (data === "v") {
-        this.expanded = !this.expanded;
-        this.invalidate();
+        this.transcript.toggleTools();
+        this.transcript.setThinkingHidden(!this.transcript.expanded);
+      } else if (this.keys.matches(data, "app.tools.expand")) {
+        this.transcript.toggleTools();
+      } else if (this.keys.matches(data, "app.thinking.toggle")) {
+        this.transcript.setThinkingHidden();
       } else if (matchesKey(data, "end") || data === "G") {
         this.follow = true;
       } else if (matchesKey(data, "home") || data === "g") {
@@ -999,22 +975,27 @@ export default function (pi: ExtensionAPI) {
           ...Array<string>(rows - 1).fill(""),
         ];
 
-      // Only reflow completed messages when their presentation changes. Keep the
-      // current message in view across a resize or a change of detail level.
-      let anchor = -1;
-      if (this.width !== inner) {
-        anchor = this.messageStarts.findLastIndex((start) => start <= this.scroll);
-        this.lines = [];
-        this.messageStarts = [];
+      this.transcript.sync(h.messages);
+      const lines = this.transcript.render(inner);
+      if (lines !== this.lines || this.width !== inner) {
+        const anchor = this.blockStarts.findLastIndex((start) => start <= this.scroll);
+        const offset = this.scroll - (this.blockStarts[anchor] ?? 0);
+        let start = 0;
+        this.blockStarts = this.transcript.children.map((block) => {
+          const top = start;
+          start += block.render(inner).length;
+          return top;
+        });
+        if (anchor >= 0) {
+          const next = this.blockStarts[anchor + 1] ?? lines.length;
+          this.scroll = Math.max(
+            this.blockStarts[anchor],
+            Math.min(next - 1, this.blockStarts[anchor] + offset),
+          );
+        }
+        this.lines = lines;
         this.width = inner;
       }
-      for (let i = this.messageStarts.length; i < h.messages.length; i++) {
-        if (i) this.lines.push("");
-        this.messageStarts.push(this.lines.length);
-        for (const line of renderMessage(h.messages[i], th, inner, this.expanded))
-          this.lines.push(line);
-      }
-      if (anchor >= 0) this.scroll = this.messageStarts[anchor];
 
       const header = [
         th.fg("accent", th.bold(h.id)) + `  ${h.status} · ${h.model}`,
@@ -1026,11 +1007,12 @@ export default function (pi: ExtensionAPI) {
         th.fg("border", "─".repeat(inner)),
       ];
       if (h.error) header.splice(1, 0, th.fg("error", h.error.split("\n")[0]));
-      const help = `esc back · v ${this.expanded ? "collapse" : "expand"} · ↑↓ scroll · space/b page · g/G top/end`;
+      const help = `esc back · v ${this.transcript.expanded ? "collapse" : "expand"} · ↑↓ scroll · space/b page · g/G top/end`;
       const helpLines = wrapTextWithAnsi(help, inner);
       // On short terminals reserve a body row before optional metadata and hints.
       const hints = rows >= 5 ? helpLines.slice(0, Math.min(helpLines.length, rows - 4)) : [];
       header.length = Math.min(header.length, Math.max(0, rows - hints.length - 2));
+      this.bodyTop = header.length;
       this.page = Math.max(1, rows - header.length - hints.length - 1);
       const end = Math.max(0, this.lines.length - this.page);
       this.scroll = this.follow ? end : Math.min(this.scroll, end);
@@ -1054,8 +1036,15 @@ export default function (pi: ExtensionAPI) {
   function openDetailView(ctx: ExtensionContext, id: string): void {
     let detail: SubagentDetail | undefined;
     const settled = ctx.ui.custom<undefined>(
-      (tui, theme, _keybindings, done) => {
-        detail = new SubagentDetail(id, tui, theme, () => done(undefined));
+      (tui, theme, keys, done) => {
+        const transcript = new SubagentTranscript(
+          tui,
+          registry.get(id)?.cwd ?? ctx.cwd,
+          pi.getSettings(),
+          toolRenderers,
+          ctx.ui.getToolsExpanded(),
+        );
+        detail = new SubagentDetail(id, tui, theme, keys, transcript, () => done(undefined));
         viewers.add(detail);
         return detail;
       },
