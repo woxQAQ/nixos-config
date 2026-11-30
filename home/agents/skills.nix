@@ -26,6 +26,7 @@ let
       "handoff"
       "research"
       "teach"
+      "code-review"
       "writing-for-agents"
     ];
     pstack = [

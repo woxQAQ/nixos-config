@@ -204,7 +204,9 @@ directory = "/home/woxQAQ/Pictures/Screenshots"
 builtin = "Catppuccin"
 community_palette = "Oxocarbon"
 mode = "auto"
+source = "builtin"
 sync_color_scheme = true
+wallpaper_scheme = "m3-content"
 
 [theme.templates]
 builtin_ids = ["gtk3", "gtk4", "qt", "kcolorscheme", "niri"]
@@ -214,13 +216,16 @@ directory = "/home/woxQAQ/Pictures/Wallpapers"
 fill_mode = "center"
 
 [wallpaper.default]
-path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-w53k9q.jpg"
+path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-k8rx7q (1).png"
 
 [wallpaper.last]
-path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-w53k9q.jpg"
+path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-k8rx7q (1).png"
 
 [wallpaper.monitors.DP-3]
-path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-w53k9q.jpg"
+path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-k8rx7q (1).png"
+
+[wallpaper.monitors.HDMI-A-2]
+path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-k8rx7q (1).png"
 
 [widget.brightness]
 show_when_unavailable = true
