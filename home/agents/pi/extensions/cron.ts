@@ -1,14 +1,20 @@
-// Cron — repeat a prompt through a background subagent on a fixed interval.
+// Cron — repeat a prompt through a background subagent on a schedule.
 //
 // Commands:
-//   /cron <interval> [<model>] <prompt>   start a job; the first iteration runs now
+//   /cron <schedule> [<model>] <prompt>   start a job
 //   /cron                                list jobs
 //   /cron stop [<id>...]                 stop one job (or all) after its current run
 //
 // Tools (so the orchestrating agent can steer the loop it started):
-//   cron_list     Jobs, their iteration counts, last result, and next tick.
+//   cron_create   Start a job from a schedule and a prompt.
+//   cron_list     Jobs, their schedules, iteration counts, last result, and next tick.
 //   cron_stop     End jobs; an iteration already running is allowed to finish.
-//   cron_update   Change a job's prompt, interval, or model for later iterations.
+//   cron_update   Change a job's prompt, schedule, or model for later iterations.
+//
+// A schedule is either a fixed interval ("30m", "1h30m") or a five-field cron
+// expression ("0 18-23,0-9 * * *") read against local time. The two differ in
+// where their first iteration lands: an interval counts from creation and fires
+// immediately, a cron expression is wall-clock and waits for its next match.
 //
 // Division of labour: every tick dispatches a subagent (through the subagent
 // extension's event-bus service) that advances the work, and the subagent's
@@ -24,6 +30,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
+import { type CronSpec, nextCronTime, parseCronExpression } from "./lib/cron-expr.ts";
 import { availableModels, resolveModel, resolveModelToken } from "./lib/model-choice.ts";
 import {
   SUBAGENT_FINISHED_CHANNEL,
@@ -43,26 +50,41 @@ const TASK_CONTEXT_CAP = 2_000;
 /** Output carried into the main agent's notification. */
 const NOTIFY_OUTPUT_CAP = 2_500;
 const UI_REFRESH_MS = 5_000;
+/** setTimeout overflows past this (~24.8 days); longer waits are re-armed in hops. */
+const MAX_TIMEOUT_MS = 2_147_483_647 - 60_000;
 
 const USAGE = [
   "Usage:",
-  "  /cron <interval> [<model>] <prompt>   start a job (first iteration runs now)",
+  "  /cron <schedule> [<model>] <prompt>   start a job",
   "  /cron                                 list jobs",
   "  /cron stop [<id>...]                  stop one job, or all when no id is given",
   "",
-  "interval: s/m/h, decimals allowed, e.g. 30m, 1h, 0.5h, 1h30m (minimum 30s)",
+  "schedule, either form:",
+  "  interval  s/m/h, decimals allowed: 30m, 1h, 0.5h, 1h30m (minimum 30s).",
+  "            Counts from now, so the first iteration runs immediately.",
+  "  cron      five fields in local time: minute hour day-of-month month day-of-week",
+  '            "0 18-23,0-9 * * *"  hourly from 18:00 through 09:59',
+  '            "*/15 9-17 * * MON-FRI"  every 15 minutes during office hours',
+  "            macros: @hourly @daily @midnight @weekly @monthly @yearly",
+  "            Waits for the next match, so a job created outside its window stays quiet.",
+  "            A cron expression may be prefixed with cron: to be explicit.",
   'model: full "provider/id" or a bare model id; omit to inherit the session model',
 ].join("\n");
 
 const UNIT_MS: Record<string, number> = { s: 1000, m: 60_000, h: 3_600_000 };
 
+/** When a job fires: a fixed interval measured between ticks, or wall-clock cron. */
+type Schedule =
+  | { kind: "interval"; ms: number; text: string }
+  | { kind: "cron"; spec: CronSpec; text: string };
+
 /** One dispatch of a job. Only recent runs are kept; `iteration` survives pruning. */
 interface CronRun {
   iteration: number;
   subagentId: string;
-  /** The prompt and interval this iteration was dispatched with, frozen for the report. */
+  /** The prompt and schedule this iteration was dispatched with, frozen for the report. */
   prompt: string;
-  intervalText: string;
+  scheduleText: string;
   startedAt: number;
   status: SubagentEndStatus | "running";
   endedAt?: number;
@@ -72,9 +94,7 @@ interface CronRun {
 
 interface CronJob {
   id: string;
-  intervalMs: number;
-  /** The interval as typed, for display. */
-  intervalText: string;
+  schedule: Schedule;
   /** Resolved provider/id, or undefined to inherit the dispatching session model. */
   model?: string;
   prompt: string;
@@ -92,8 +112,7 @@ interface CronJob {
 }
 
 interface NewJobSpec {
-  intervalMs: number;
-  intervalText: string;
+  schedule: Schedule;
   model?: string;
   prompt: string;
 }
@@ -118,6 +137,144 @@ function formatDuration(ms: number): string {
   if (hours > 0) return `${hours}h${minutes.toString().padStart(2, "0")}m`;
   if (minutes > 0) return `${minutes}m${seconds.toString().padStart(2, "0")}s`;
   return `${seconds}s`;
+}
+
+/** Wall-clock stamp in local time: 2024-05-06 18:00. */
+function formatClock(timestamp: number): string {
+  const date = new Date(timestamp);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * Split off the schedule at the front of `input`, leaving the prompt behind.
+ *
+ * An interval is a single token; a cron expression is five tokens (or one for a
+ * macro). The remaining text keeps its original spacing, so a multi-line prompt
+ * survives the command path intact.
+ */
+function readSchedule(
+  input: string,
+): { ok: true; schedule: Schedule; rest: string } | { ok: false; error: string } {
+  const trimmed = input.trimStart();
+  const prefix = /^cron:\s*/i.exec(trimmed);
+  const body = prefix ? trimmed.slice(prefix[0].length) : trimmed;
+  if (prefix && !body) {
+    return { ok: false, error: `The cron: prefix needs an expression after it.\n\n${USAGE}` };
+  }
+  const first = /^\S*/.exec(body)?.[0] ?? "";
+  // A macro such as @daily is one token; a plain expression is five.
+  const width = first.startsWith("@") ? 1 : 5;
+
+  const intervalMs = parseInterval(first);
+  if (intervalMs !== undefined) {
+    if (intervalMs < MIN_INTERVAL_MS) {
+      return {
+        ok: false,
+        error: `Interval ${first} is too short; the minimum is ${MIN_INTERVAL_MS / 1000}s.`,
+      };
+    }
+    return {
+      ok: true,
+      schedule: { kind: "interval", ms: intervalMs, text: first },
+      rest: body.slice(first.length).trimStart(),
+    };
+  }
+
+  const { head, rest } = takeTokens(body, width);
+  const parsed = parseCronExpression(head);
+  if (parsed.ok) {
+    // A prompt that starts with another cron-shaped token is far more likely to
+    // be a seconds-prefixed expression; the prompt is the ambiguous side, so it
+    // has to say so explicitly.
+    const following = /^\S+/.exec(rest)?.[0];
+    if (!prefix && width === 5 && following && CRON_FIELD_LIKE.test(following)) {
+      return { ok: false, error: secondsHint(`${head} ${following}`) };
+    }
+    return { ok: true, schedule: { kind: "cron", spec: parsed.spec, text: head }, rest };
+  }
+  // The first five fields did not parse, but dropping the first token might:
+  // that is a seconds-prefixed expression as well.
+  const leading = takeTokens(body, 6).head;
+  if (!prefix && width === 5 && parseCronExpression(leading.split(/\s+/).slice(1).join(" ")).ok) {
+    return { ok: false, error: secondsHint(leading) };
+  }
+  const hint = prefix ? "\nIf that was meant as a cron expression: " + parsed.error : "";
+  return { ok: false, error: `Unrecognised schedule "${first}".${hint}\n\n${USAGE}` };
+}
+
+/** Six cron fields: the extra leading field is read as seconds, which we do not schedule on. */
+function secondsHint(expression: string): string {
+  const [, ...five] = expression.trim().split(/\s+/);
+  return (
+    `"${expression}" reads as a six-field expression; seconds are not supported, drop the leading field ("${five.join(" ")}"). ` +
+    `If your prompt really starts with that extra word, prefix the expression with cron: ("cron:${five.join(" ")}").`
+  );
+}
+
+/** A token that could stand in a cron field; used to spot a seconds-prefixed expression. */
+const CRON_FIELD_LIKE =
+  /^(?:\*|\?|\d+|[A-Za-z]{3})(?:[-/][0-9A-Za-z]+)*(?:,(?:\*|\d+|[A-Za-z]{3})(?:[-/][0-9A-Za-z]+)*)*$/;
+
+/** The first `count` whitespace-separated tokens of `text`, plus what follows them. */
+function takeTokens(text: string, count: number): { head: string; rest: string } {
+  let index = 0;
+  for (let taken = 0; taken < count; taken++) {
+    while (index < text.length && /\s/.test(text[index])) index++;
+    if (index >= text.length) break;
+    while (index < text.length && !/\s/.test(text[index])) index++;
+  }
+  return { head: text.slice(0, index).trim(), rest: text.slice(index).trimStart() };
+}
+
+/** A schedule given on its own (tool parameter): an interval or a cron expression. */
+function parseScheduleArgument(
+  text: string,
+): { ok: true; schedule: Schedule } | { ok: false; error: string } {
+  const trimmed = text.trim();
+  const intervalMs = parseInterval(trimmed);
+  if (intervalMs !== undefined) {
+    if (intervalMs < MIN_INTERVAL_MS) {
+      return {
+        ok: false,
+        error: `Interval ${trimmed} is too short; the minimum is ${MIN_INTERVAL_MS / 1000}s.`,
+      };
+    }
+    return { ok: true, schedule: { kind: "interval", ms: intervalMs, text: trimmed } };
+  }
+  const expression = trimmed.replace(/^cron:\s*/i, "");
+  const parsed = parseCronExpression(expression);
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      error: `${parsed.error}\nEither five cron fields in local time (minute hour day-of-month month day-of-week), or an interval such as "30m".`,
+    };
+  }
+  return { ok: true, schedule: { kind: "cron", spec: parsed.spec, text: expression } };
+}
+
+/** "every 30m" / 'cron "0 18-23,0-9 * * *"'. */
+function scheduleLabel(schedule: Schedule): string {
+  return schedule.kind === "interval" ? `every ${schedule.text}` : `cron "${schedule.text}"`;
+}
+
+/** The next fire strictly after `now`, or undefined when the schedule never fires. */
+function nextFireAt(schedule: Schedule, now: number): number | undefined {
+  if (schedule.kind === "interval") return now + schedule.ms;
+  return nextCronTime(schedule.spec, now);
+}
+
+/** The upcoming fires, so a caller can see the schedule it actually asked for. */
+function previewFires(schedule: Schedule, from: number, count: number): number[] {
+  const times: number[] = [];
+  let cursor = from;
+  for (let index = 0; index < count; index++) {
+    const next = nextFireAt(schedule, cursor);
+    if (next === undefined) break;
+    times.push(next);
+    cursor = next;
+  }
+  return times;
 }
 
 function statusIcon(status: CronRun["status"] | undefined): string {
@@ -167,14 +324,21 @@ export default function (pi: ExtensionAPI) {
     return undefined;
   }
 
+  /** Where the job stands, with an absolute clock for cron schedules. */
+  function nextLabel(job: CronJob): string {
+    if (job.stopRequested) return "stopping";
+    const wait = formatDuration(job.nextRunAt - Date.now());
+    return job.schedule.kind === "cron"
+      ? `next ${formatClock(job.nextRunAt)} (in ${wait})`
+      : `next in ${wait}`;
+  }
+
   function jobLine(job: CronJob): string {
     const run = activeRun(job);
     const last = lastFinishedRun(job);
-    const state = job.stopRequested
-      ? "stopping after this iteration"
-      : run
-        ? `running ${run.subagentId} ${formatDuration(Date.now() - run.startedAt)}`
-        : `next in ${formatDuration(job.nextRunAt - Date.now())}`;
+    const state = run
+      ? `running ${run.subagentId} ${formatDuration(Date.now() - run.startedAt)}`
+      : nextLabel(job);
     const stats = `${job.iterations} run${job.iterations === 1 ? "" : "s"}${job.skipped ? `, ${job.skipped} skipped` : ""}`;
     const lastNote = last
       ? `${statusIcon(last.status)} ${last.status} #${last.iteration}`
@@ -183,7 +347,7 @@ export default function (pi: ExtensionAPI) {
         : "not run yet";
     const preview = job.prompt.replace(/\s+/g, " ").trim();
     const short = preview.length > 48 ? `${preview.slice(0, 48)}…` : preview;
-    return `⏱ ${job.id} ${job.intervalText} ${shortModel(job.model ?? "inherit")} · ${stats} · ${lastNote} · ${state} · ${short}`;
+    return `⏱ ${job.id} ${scheduleLabel(job.schedule)} ${shortModel(job.model ?? "inherit")} · ${stats} · ${lastNote} · ${state} · ${short}`;
   }
 
   function ensureUiTicker(): void {
@@ -223,9 +387,42 @@ export default function (pi: ExtensionAPI) {
     if (job.timer) clearTimeout(job.timer);
     const delay = Math.max(0, delayMs);
     job.nextRunAt = Date.now() + delay;
-    job.timer = setTimeout(() => tick(job), delay);
-    job.timer.unref?.();
+    armTimer(job);
     refreshUi();
+  }
+
+  /**
+   * Wait out `job.nextRunAt`, in hops when it is further away than a single
+   * timeout can express — a yearly cron expression would otherwise wrap around
+   * and fire at once.
+   */
+  function armTimer(job: CronJob): void {
+    const remaining = Math.max(0, job.nextRunAt - Date.now());
+    job.timer = setTimeout(
+      () => {
+        job.timer = undefined;
+        if (shuttingDown || job.stopRequested) return;
+        // Woken a touch early, or a long hop expired: keep waiting.
+        if (Date.now() < job.nextRunAt) {
+          armTimer(job);
+          return;
+        }
+        tick(job);
+      },
+      Math.min(remaining, MAX_TIMEOUT_MS),
+    );
+    job.timer.unref?.();
+  }
+
+  /** Book the tick after the current one; the schedule itself decides when that is. */
+  function scheduleNext(job: CronJob): void {
+    if (shuttingDown || job.stopRequested) return;
+    const next = nextFireAt(job.schedule, Date.now());
+    if (next === undefined) {
+      failJob(job, `${scheduleLabel(job.schedule)} has no upcoming fire time`);
+      return;
+    }
+    schedule(job, next - Date.now());
   }
 
   /**
@@ -238,7 +435,7 @@ export default function (pi: ExtensionAPI) {
       job.prompt,
       "",
       "---",
-      `Scheduled iteration #${iteration} of cron job ${job.id}, fired every ${job.intervalText}. An orchestrating agent reviews your report once you finish.`,
+      `Scheduled iteration #${iteration} of cron job ${job.id}, on the ${scheduleLabel(job.schedule)} schedule. An orchestrating agent reviews your report once you finish.`,
     ];
     const previous = lastFinishedRun(job);
     if (previous) {
@@ -253,7 +450,7 @@ export default function (pi: ExtensionAPI) {
   /** Deliver an iteration's outcome to the orchestrating agent. */
   function notifyMain(job: CronJob, run: CronRun): void {
     const lines = [
-      `${statusIcon(run.status)} ${job.id} iteration #${run.iteration} ${run.status} — subagent ${run.subagentId}, every ${run.intervalText}${job.model ? `, ${job.model}` : ""}`,
+      `${statusIcon(run.status)} ${job.id} iteration #${run.iteration} ${run.status} — subagent ${run.subagentId}, ${run.scheduleText}${job.model ? `, ${job.model}` : ""}`,
     ];
     if (run.error) lines.push(`Error: ${run.error.split("\n")[0]}`);
     lines.push("", "Prompt:", run.prompt.trim(), "");
@@ -266,7 +463,7 @@ export default function (pi: ExtensionAPI) {
         job.skipped > 0 ? ` (${job.skipped} tick(s) skipped while a run was going)` : "";
       lines.push(
         "An iteration just finished. The prompt above is a recurring instruction, not a one-shot goal:",
-        `the default is to do nothing and let the loop continue (next tick in ${formatDuration(job.nextRunAt - Date.now())}${skipped}).`,
+        `the default is to do nothing and let the loop continue (${nextLabel(job)}${skipped}).`,
         `- Work is definitively complete, or this loop should be replaced → cron_stop("${job.id}").`,
         "- Later iterations need different instructions → cron_update.",
         "- Otherwise → leave it running.",
@@ -323,7 +520,8 @@ export default function (pi: ExtensionAPI) {
 
     // Fixed-rate: book the next tick before running, so a slow iteration only
     // skips intervening ticks instead of shifting the whole schedule.
-    schedule(job, job.intervalMs);
+    scheduleNext(job);
+    if (job.stopRequested) return;
 
     if (activeRun(job)) {
       job.skipped++;
@@ -351,7 +549,7 @@ export default function (pi: ExtensionAPI) {
       iteration,
       subagentId: handle.id,
       prompt: job.prompt,
-      intervalText: job.intervalText,
+      scheduleText: scheduleLabel(job.schedule),
       startedAt: Date.now(),
       status: "running",
     });
@@ -366,8 +564,7 @@ export default function (pi: ExtensionAPI) {
     lastCtx = ctx;
     const job: CronJob = {
       id: `cron-${++counter}`,
-      intervalMs: spec.intervalMs,
-      intervalText: spec.intervalText,
+      schedule: spec.schedule,
       model: spec.model,
       prompt: spec.prompt,
       createdAt: Date.now(),
@@ -378,7 +575,12 @@ export default function (pi: ExtensionAPI) {
       stopRequested: false,
     };
     jobs.set(job.id, job);
-    tick(job);
+    // An interval starts counting from creation and so fires at once; a cron
+    // expression is wall-clock and waits for its next match, which keeps a job
+    // created outside its window quiet.
+    if (job.schedule.kind === "interval") tick(job);
+    else scheduleNext(job);
+    refreshUi();
     return job;
   }
 
@@ -386,39 +588,24 @@ export default function (pi: ExtensionAPI) {
     input: string,
     ctx: ExtensionContext,
   ): { ok: true; spec: NewJobSpec } | { ok: false; error: string } {
-    const [intervalToken = "", ...restWords] = input.split(/\s+/);
-    const intervalMs = parseInterval(intervalToken);
-    if (intervalMs === undefined) {
-      return {
-        ok: false,
-        error: `Invalid interval "${intervalToken}". Use s/m/h units, e.g. 30m, 1h, 0.5h.`,
-      };
-    }
-    if (intervalMs < MIN_INTERVAL_MS) {
-      return {
-        ok: false,
-        error: `Interval ${intervalToken} is too short; the minimum is ${MIN_INTERVAL_MS / 1000}s.`,
-      };
-    }
+    const read = readSchedule(input);
+    if (!read.ok) return read;
 
-    // Keep the prompt verbatim after the interval, minus a leading model token.
-    let remainder = input.slice(intervalToken.length).trimStart();
+    // Keep the prompt verbatim after the schedule, minus a leading model token.
+    let remainder = read.rest;
     let model: string | undefined;
-    if (restWords.length > 1) {
-      const token = restWords[0];
-      const resolved = resolveModelToken(availableModels(ctx), token);
+    const [head = "", ...tail] = remainder.split(/\s+/);
+    if (head && tail.length > 0) {
+      const resolved = resolveModelToken(availableModels(ctx), head);
       if (resolved) {
         model = resolved;
-        remainder = remainder.slice(token.length).trimStart();
+        remainder = remainder.slice(head.length).trimStart();
       }
     }
     if (!remainder) {
       return { ok: false, error: `A prompt is required.\n\n${USAGE}` };
     }
-    return {
-      ok: true,
-      spec: { intervalMs, intervalText: intervalToken, model, prompt: remainder },
-    };
+    return { ok: true, spec: { schedule: read.schedule, model, prompt: remainder } };
   }
 
   function listText(): string {
@@ -429,7 +616,7 @@ export default function (pi: ExtensionAPI) {
       const last = lastFinishedRun(job);
       lines.push(
         "",
-        `${job.id} — every ${job.intervalText}, model ${job.model ?? "inherit"}, ${job.iterations} run(s)${job.skipped ? `, ${job.skipped} skipped` : ""}`,
+        `${job.id} — ${scheduleLabel(job.schedule)}, model ${job.model ?? "inherit"}, ${job.iterations} run(s)${job.skipped ? `, ${job.skipped} skipped` : ""}`,
       );
       lines.push(`  prompt: ${trimText(job.prompt, 200).replace(/\n/g, " ")}`);
       if (run) {
@@ -444,9 +631,7 @@ export default function (pi: ExtensionAPI) {
         );
       }
       lines.push(
-        job.stopRequested
-          ? "  state: stopping after the current iteration"
-          : `  next: in ${formatDuration(job.nextRunAt - Date.now())}`,
+        job.stopRequested ? "  state: stopping after the current iteration" : `  ${nextLabel(job)}`,
       );
     }
     return lines.join("\n");
@@ -488,7 +673,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.registerCommand("cron", {
     description:
-      "Run a prompt through a subagent on a fixed interval: /cron <interval> [<model>] <prompt>",
+      "Run a prompt through a subagent on a schedule: /cron <interval|cron expression> [<model>] <prompt>",
     handler: async (args, ctx) => {
       lastCtx = ctx;
       const input = args.trim();
@@ -536,12 +721,13 @@ export default function (pi: ExtensionAPI) {
         return;
       }
       const first = job.runs[0];
-      if (!first || !jobs.has(job.id)) {
+      if (!jobs.has(job.id)) {
         ctx.ui.notify(`✗ ${job.id} did not start; see the message above.`, "warning");
         return;
       }
+      const where = first ? ` → ${first.subagentId}` : ` · ${nextLabel(job)}`;
       ctx.ui.notify(
-        `⏱ ${job.id} started: every ${job.intervalText}${job.model ? `, ${job.model}` : ", inherit model"} → ${first.subagentId}`,
+        `⏱ ${job.id} started: ${scheduleLabel(job.schedule)}${job.model ? `, ${job.model}` : ", inherit model"}${where}`,
         "info",
       );
     },
@@ -551,7 +737,8 @@ export default function (pi: ExtensionAPI) {
     const last = lastFinishedRun(job);
     return {
       id: job.id,
-      interval: job.intervalText,
+      schedule: job.schedule.text,
+      scheduleKind: job.schedule.kind,
       model: job.model ?? "inherit",
       prompt: job.prompt,
       runs: job.iterations,
@@ -565,10 +752,147 @@ export default function (pi: ExtensionAPI) {
   }
 
   pi.registerTool({
+    name: "cron_create",
+    label: "Cron Create",
+    description: [
+      "Schedule a recurring prompt. Every fire dispatches a subagent whose report comes back to this conversation.",
+      'schedule is either five cron fields read in local time, or an interval such as "30m", "1h30m".',
+      'Cron fields are minute hour day-of-month month day-of-week; hours that wrap past midnight are written on both sides, so hourly from 18:00 through 09:59 is "0 18-23,0-9 * * *".',
+      'A backwards range such as "0 18-9 * * *" is rejected rather than guessed at; rewrite it as two ranges.',
+      "Macros @hourly, @daily, @midnight, @weekly, @monthly, @yearly are accepted.",
+      "A cron schedule first fires at its next matching time; an interval fires immediately.",
+      "The reply lists the upcoming fire times: read them back to the user so a misread schedule is caught now, not at the first fire.",
+    ].join(" "),
+    parameters: Type.Object({
+      prompt: Type.String({ description: "What each iteration should do" }),
+      schedule: Type.String({
+        description:
+          'Five cron fields ("0 18-23,0-9 * * *"), a macro ("@daily"), or an interval ("30m", "2h")',
+      }),
+      model: Type.Optional(
+        Type.String({
+          description:
+            'Full "provider/id", a bare model id, or "inherit". Resolved against the catalogue; unknown or ambiguous names are an error.',
+        }),
+      ),
+    }),
+
+    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      lastCtx = ctx;
+      const schedule = parseScheduleArgument(params.schedule);
+      if (!schedule.ok) {
+        return {
+          content: [{ type: "text", text: schedule.error }],
+          details: { isError: true },
+        };
+      }
+      // Refuse a schedule that cannot fire before a job exists for it.
+      if (nextFireAt(schedule.schedule, Date.now()) === undefined) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `${scheduleLabel(schedule.schedule)} never fires; check the day-of-month and month fields.`,
+            },
+          ],
+          details: { isError: true },
+        };
+      }
+      const prompt = params.prompt.trim();
+      if (!prompt) {
+        return {
+          content: [{ type: "text", text: "The prompt cannot be empty." }],
+          details: { isError: true },
+        };
+      }
+
+      let model: string | undefined;
+      if (params.model !== undefined) {
+        const query = params.model.trim();
+        if (query !== "inherit") {
+          const resolved = resolveModel(availableModels(ctx), query);
+          if (!resolved.ok) {
+            return {
+              content: [{ type: "text", text: resolved.error }],
+              details: { isError: true },
+            };
+          }
+          model = resolved.model;
+        }
+      }
+
+      const job = startJob({ schedule: schedule.schedule, model, prompt }, ctx);
+      if (typeof job === "string") {
+        return {
+          content: [{ type: "text", text: job }],
+          details: { isError: true },
+        };
+      }
+      if (!jobs.has(job.id)) {
+        return {
+          content: [{ type: "text", text: `✗ ${job.id} did not start; see the message above.` }],
+          details: { isError: true },
+        };
+      }
+
+      const upcoming = previewFires(job.schedule, Date.now(), 3);
+      const lines = [
+        `⏱ ${job.id} created: ${scheduleLabel(job.schedule)}, model ${job.model ?? "inherit"}`,
+      ];
+      if (job.schedule.kind === "interval") {
+        lines.push(`  first iteration running now (${job.runs[0]?.subagentId ?? "dispatched"})`);
+      }
+      if (upcoming.length > 0) {
+        lines.push(`  upcoming (local time): ${upcoming.map(formatClock).join(", ")}`);
+      }
+      lines.push(`  prompt: ${trimText(job.prompt, 200).replace(/\n/g, " ")}`);
+      return {
+        content: [{ type: "text", text: lines.join("\n") }],
+        details: {
+          jobId: job.id,
+          schedule: job.schedule.text,
+          scheduleKind: job.schedule.kind,
+          nextFires: upcoming,
+          isError: false,
+        },
+      };
+    },
+
+    renderCall(args, theme) {
+      return new Text(
+        theme.fg("toolTitle", theme.bold("cron_create ")) +
+          theme.fg("accent", args.schedule ?? "") +
+          theme.fg(
+            "muted",
+            args.prompt ? ` — ${args.prompt.replace(/\s+/g, " ").slice(0, 60)}` : "",
+          ),
+        0,
+        0,
+      );
+    },
+
+    renderResult(result, _options, theme) {
+      const details = result.details as
+        | { jobId?: string; nextFires?: number[]; isError?: boolean }
+        | undefined;
+      const text = result.content[0];
+      if (details?.isError || !details?.jobId) {
+        return new Text(theme.fg("error", text?.type === "text" ? text.text : "failed"), 0, 0);
+      }
+      const fires = (details.nextFires ?? []).map(formatClock).join(", ");
+      return new Text(
+        `${theme.fg("success", "✓")} ${theme.fg("accent", details.jobId)} ${theme.fg("muted", fires)}`,
+        0,
+        0,
+      );
+    },
+  });
+
+  pi.registerTool({
     name: "cron_list",
     label: "Cron List",
     description:
-      "List scheduled cron jobs: interval, model, iteration count, last result, and time until the next tick.",
+      "List scheduled cron jobs: schedule, model, iteration count, last result, and the next fire time.",
     parameters: Type.Object({}),
 
     async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
@@ -664,13 +988,18 @@ export default function (pi: ExtensionAPI) {
     name: "cron_update",
     label: "Cron Update",
     description:
-      'Change a cron job: its prompt, its interval (e.g. "30m", "2h"), or its model ("inherit" to stop pinning one).',
+      'Change a cron job: its prompt, its schedule (an interval like "30m" or five cron fields like "0 18-23,0-9 * * *"), or its model ("inherit" to stop pinning one).',
     parameters: Type.Object({
       id: Type.String({ description: 'Cron job id, e.g. "cron-1"' }),
       prompt: Type.Optional(
         Type.String({ description: "Replacement instructions for later iterations" }),
       ),
-      interval: Type.Optional(Type.String({ description: 'New interval, e.g. "30m" or "2h"' })),
+      schedule: Type.Optional(
+        Type.String({
+          description:
+            'Replacement schedule: an interval ("30m", "2h") or five cron fields in local time ("0 18-23,0-9 * * *")',
+        }),
+      ),
       model: Type.Optional(
         Type.String({
           description:
@@ -702,23 +1031,17 @@ export default function (pi: ExtensionAPI) {
         job.prompt = prompt;
         changed.push("prompt");
       }
-      if (params.interval !== undefined) {
-        const intervalMs = parseInterval(params.interval.trim());
-        if (intervalMs === undefined || intervalMs < MIN_INTERVAL_MS) {
+      if (params.schedule !== undefined) {
+        const schedule = parseScheduleArgument(params.schedule);
+        if (!schedule.ok) {
           return {
-            content: [
-              {
-                type: "text",
-                text: `Invalid interval "${params.interval}". Use s/m/h, minimum ${MIN_INTERVAL_MS / 1000}s.`,
-              },
-            ],
+            content: [{ type: "text", text: schedule.error }],
             details: { jobId: job.id, isError: true },
           };
         }
-        job.intervalMs = intervalMs;
-        job.intervalText = params.interval.trim();
-        if (!job.stopRequested) schedule(job, job.intervalMs);
-        changed.push("interval");
+        job.schedule = schedule.schedule;
+        if (!job.stopRequested) scheduleNext(job);
+        changed.push("schedule");
       }
       if (params.model !== undefined) {
         const query = params.model.trim();
@@ -738,19 +1061,23 @@ export default function (pi: ExtensionAPI) {
       }
 
       refreshUi();
+      const upcoming = previewFires(job.schedule, Date.now(), 3);
       const summary = [
         `⏱ ${job.id} updated: ${changed.length > 0 ? changed.join(", ") : "nothing changed"}`,
-        `  every ${job.intervalText}, model ${job.model ?? "inherit"}`,
-        `  prompt: ${trimText(job.prompt, 200).replace(/\n/g, " ")}`,
+        `  ${scheduleLabel(job.schedule)}, model ${job.model ?? "inherit"}`,
       ];
+      if (upcoming.length > 0) {
+        summary.push(`  upcoming (local time): ${upcoming.map(formatClock).join(", ")}`);
+      }
+      summary.push(`  prompt: ${trimText(job.prompt, 200).replace(/\n/g, " ")}`);
       return {
         content: [{ type: "text", text: summary.join("\n") }],
-        details: { jobId: job.id, changed, isError: false },
+        details: { jobId: job.id, changed, nextFires: upcoming, isError: false },
       };
     },
 
     renderCall(args, theme) {
-      const changed = [args.prompt && "prompt", args.interval && "interval", args.model && "model"]
+      const changed = [args.prompt && "prompt", args.schedule && "schedule", args.model && "model"]
         .filter(Boolean)
         .join(", ");
       return new Text(

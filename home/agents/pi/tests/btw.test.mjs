@@ -54,13 +54,18 @@ function open(branch, respond = reply) {
   };
 }
 
-const message = (role, content, extra = {}) => ({ type: "message", message: { role, content, ...extra } });
+const message = (role, content, extra = {}) => ({
+  type: "message",
+  message: { role, content, ...extra },
+});
 
 test("the aside reads the conversation as a reference tail and stores the answer out of context", async () => {
   const session = open([
     message("user", "为什么这个查询慢？"),
     message("assistant", [{ type: "text", text: "先看执行计划。" }]),
-    message("toolResult", [{ type: "text", text: "tool output must stay out" }], { toolName: "bash" }),
+    message("toolResult", [{ type: "text", text: "tool output must stay out" }], {
+      toolName: "bash",
+    }),
     { type: "custom", customType: "btw", data: { answer: "earlier aside must stay out" } },
     message("assistant", [{ type: "text", text: "partial reply" }], { stopReason: "error" }),
   ]);
