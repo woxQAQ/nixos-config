@@ -50,6 +50,7 @@ let
       modules.public = {
         cloud-native.enable = true;
         zed.enable = true;
+        vscode.enable = true;
         neovim.enable = true;
         helix.enable = true;
         playwright.enable = true;
