@@ -63,6 +63,7 @@ let
     ".grok/skills"
     ".agents/skills"
     ".claude/skills"
+    ".gemini/config/skills"
   ];
 in
 {

@@ -89,6 +89,17 @@ export def github-release [file: path, repo: string] {
     }
 }
 
+# The contents API wraps small files in base64 with embedded line breaks.
+export def github-json [repo: string, path: string] {
+    let document = (github $"repos/($repo)/contents/($path)")
+    (
+        ($document.content | str replace --all "\n" "")
+        | decode base64
+        | decode
+        | from json
+    )
+}
+
 export def github-commit [repo: string, current: string] {
     result $repo $current {
         let commit = (github $"repos/($repo)/commits/HEAD")

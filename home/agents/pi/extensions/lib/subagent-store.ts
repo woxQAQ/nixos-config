@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { Message } from "@earendil-works/pi-ai";
 import type { AttemptActivity } from "./subagent-activity.ts";
 import type { SubagentEndStatus, SubagentUsage } from "./subagent-bus.ts";
@@ -14,7 +15,7 @@ export interface SubagentAttempt {
   /** Display label and the exact CLI arguments chosen at dispatch. */
   model: string;
   modelArg?: string;
-  thinking?: string;
+  thinking?: ExtensionContext["thinkingLevel"];
   cwd: string;
   status: "running" | SubagentEndStatus;
   ownerPid?: number;

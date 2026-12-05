@@ -16,6 +16,7 @@ let
   ++ lib.optionals (cfg.profile == "terminal" || cfg.profile == "full") [
     "grok"
     "claude-code"
+    "antigravity-cli"
   ];
   providerNames = [
     "claude-code"
@@ -120,6 +121,7 @@ in
       ++ lib.optionals (cfg.profile == "full") [
         # Include the selected providers in both t3code and the update checks.
         pkgs.delta-bin
+        agents.antigravity-hub
         (agents.t3code-desktop.override {
           t3code = agents.t3code.override {
             providerPackages = map (name: agents.${name}) providerNames;
@@ -131,6 +133,7 @@ in
       ".codex/AGENTS.md".text = mkAgentInstructions {
         includeBashEditGuideance = true;
       };
+      ".gemini/config/AGENTS.md".text = mkAgentInstructions { };
       ".kimi-code/AGENTS.md".text = mkAgentInstructions { };
       # will be injected into system prompt
       ".pi/agent/APPEND_SYSTEM.md".text = mkAgentInstructions { codemode = true; };

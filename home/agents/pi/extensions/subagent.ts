@@ -1,11 +1,11 @@
-// Subagent — delegate work to background `pi` processes with isolated context.
+// Subagent — delegate work to background Pi sessions with isolated context.
 //
 // Tools (no slash commands by design):
 //   subagent_create   Spawn one or more subagents in parallel; returns ids immediately.
 //   subagent_wait     Block until the given subagents finish (or a timeout hits).
 //   subagent_result   Read the current/final output of given subagents without blocking.
 //   subagent_retry    Start another attempt for a failed or interrupted subagent.
-//   subagent_destroy  Kill running subagents and remove them from the registry.
+//   subagent_destroy  Cancel running attempts and remove them from the registry.
 //
 // Viewer: `/subagents` (or ctrl+shift+s) opens an interactive browser to
 // inspect each subagent's status, usage, and full message transcript.
@@ -19,9 +19,7 @@
 // Other extensions (cron) dispatch subagents through the event-bus contract in
 // `lib/subagent-bus.ts`; each live attempt publishes its terminal state once.
 
-import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import * as fs from "node:fs";
 import * as path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Message } from "@earendil-works/pi-ai";
@@ -31,11 +29,7 @@ import {
   type AgentToolResult,
   type ExtensionAPI,
   type ExtensionContext,
-  type JsonAgentSessionEvent,
-  type RpcCommand,
-  type RpcExtensionUIRequest,
-  type RpcExtensionUIResponse,
-  type RpcResponse,
+  type AgentSessionEvent,
   type Theme,
 } from "@earendil-works/pi-coding-agent";
 import {
@@ -54,6 +48,7 @@ import {
   toolOutcome,
   toolTarget,
 } from "./lib/subagent-activity.ts";
+import { runSubagentSession } from "./lib/subagent-session.ts";
 import { SubagentTranscript } from "./lib/subagent-transcript.ts";
 import { type SubagentAttempt, SubagentStore } from "./lib/subagent-store.ts";
 import { availableModels, resolveModel } from "./lib/model-choice.ts";
@@ -72,7 +67,6 @@ import {
 
 const MAX_TASKS_PER_CREATE = 8;
 const OUTPUT_CAP_BYTES = 40 * 1024;
-const KILL_GRACE_MS = 5000;
 const DEFAULT_WAIT_TIMEOUT_MS = 120_000;
 
 type Status = SubagentAttempt["status"] | "interrupted";
@@ -81,7 +75,7 @@ interface SubagentHandle {
   record: SubagentAttempt;
   /** Present for attempts launched in this runtime, including after they settle. */
   messages?: Message[];
-  shutdown?: (signal?: "SIGTERM") => void;
+  controller?: AbortController;
   stopStatus?: SubagentEndStatus;
   done?: Promise<void>;
 }
@@ -229,66 +223,6 @@ function renderOutcome(
   return new Text(labels.join(" · ") || theme.fg("muted", "(nothing to report)"), 0, 0);
 }
 
-/** Spawn the pi binary the same way the current process was launched. */
-function getPiInvocation(args: string[]): { command: string; args: string[] } {
-  const currentScript = process.argv[1];
-  const isBunVirtualScript =
-    currentScript !== undefined &&
-    (currentScript.startsWith("/$bunfs/root/") ||
-      /^[A-Za-z]:[\\/]~BUN[\\/]root[\\/]/.test(currentScript));
-  if (currentScript && !isBunVirtualScript && fs.existsSync(currentScript)) {
-    return { command: process.execPath, args: [currentScript, ...args] };
-  }
-  const execName = path.basename(process.execPath).toLowerCase();
-  if (!/^(node|bun)(\.exe)?$/.test(execName)) {
-    return { command: process.execPath, args };
-  }
-  return { command: "pi", args };
-}
-
-// Each POSIX worker leads its own process group. Helpers can outlive the leader
-// and can keep its output pipes open after the OS has reported its exit.
-const useProcessGroups = process.platform !== "win32";
-
-function superviseWorker(proc: ChildProcess): (signal?: "SIGTERM") => void {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let exited = false;
-  const signalWorker = (signal: NodeJS.Signals) => {
-    if (!proc.pid) return;
-    if (useProcessGroups) {
-      try {
-        process.kill(-proc.pid, signal);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
-      }
-    } else if (!exited) {
-      proc.kill(signal);
-    }
-  };
-
-  proc.once("exit", () => {
-    exited = true;
-    clearTimeout(timer);
-    signalWorker("SIGKILL");
-    // Allow buffered output to drain even if a helper in another group holds a pipe.
-    timer = setTimeout(() => {
-      proc.stdout?.destroy();
-      proc.stderr?.destroy();
-    }, KILL_GRACE_MS);
-  });
-  proc.once("close", () => {
-    exited = true;
-    clearTimeout(timer);
-  });
-
-  return (signal) => {
-    if (exited) return;
-    if (proc.stdin?.writable) proc.stdin.end();
-    if (signal) signalWorker(signal);
-    timer ??= setTimeout(() => signalWorker("SIGKILL"), KILL_GRACE_MS);
-  };
-}
-
 export default function (pi: ExtensionAPI) {
   const registry = new Map<string, SubagentHandle>();
   let store: SubagentStore | undefined;
@@ -322,7 +256,7 @@ export default function (pi: ExtensionAPI) {
 
   function syncHandle(id: string): SubagentHandle | undefined {
     const current = registry.get(id);
-    if (!store || current?.shutdown) return current;
+    if (!store || current?.controller) return current;
     const record = store.latest(id);
     if (!record || record.status === "destroyed") {
       registry.delete(id);
@@ -398,22 +332,16 @@ export default function (pi: ExtensionAPI) {
   function stopHandle(handle: SubagentHandle, status: SubagentEndStatus): void {
     if (handle.stopStatus) return;
     handle.stopStatus = status;
-    handle.shutdown?.("SIGTERM");
+    handle.controller?.abort();
   }
 
   function launch(record: SubagentAttempt): void {
-    // Persist the task and launch options before the child can take any action.
+    if (!lastCtx) throw new Error("Subagent session is closed");
     store?.save(record, "reserve");
-    const args: string[] = ["--mode", "rpc", "--no-session"];
-    if (record.modelArg) args.push("--model", record.modelArg);
-    if (record.thinking) args.push("--thinking", record.thinking);
+    const controller = new AbortController();
 
     const messages: Message[] = [];
-    let resolveDone!: () => void;
-    const done = new Promise<void>((resolve) => {
-      resolveDone = resolve;
-    });
-    const handle: SubagentHandle = { record, messages, done };
+    const handle: SubagentHandle = { record, messages, controller };
     registry.set(record.id, handle);
     active.add(handle);
     let storageFailed = false;
@@ -423,7 +351,7 @@ export default function (pi: ExtensionAPI) {
       record.finishedAt = Date.now();
       delete record.ownerPid;
       delete record.childPid;
-      delete handle.shutdown;
+      delete handle.controller;
       active.delete(handle);
       try {
         if (store) {
@@ -433,7 +361,6 @@ export default function (pi: ExtensionAPI) {
       } catch (error) {
         reportStorageError(error);
       }
-      resolveDone();
       if (!lastCtx) return;
       const event: SubagentFinishedEvent = {
         id: record.id,
@@ -449,73 +376,15 @@ export default function (pi: ExtensionAPI) {
       refreshUi();
     };
 
-    const invocation = getPiInvocation(args);
-    let proc: ChildProcess;
-    try {
-      proc = spawn(invocation.command, invocation.args, {
-        cwd: record.cwd,
-        shell: false,
-        detached: useProcessGroups,
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-    } catch (error) {
-      record.error = error instanceof Error ? error.message : String(error);
-      queueMicrotask(() => finish("failed"));
-      return;
-    }
-    const shutdown = superviseWorker(proc);
-    handle.shutdown = shutdown;
-
     const stopForStorageError = (error: unknown) => {
       storageFailed = true;
       record.error = `Could not save ${record.id}: ${error instanceof Error ? error.message : String(error)}`;
       stopHandle(handle, "failed");
     };
-    if (proc.pid && store) {
-      record.childPid = proc.pid;
-      try {
-        store.save(record);
-      } catch (error) {
-        stopForStorageError(error);
-      }
-    }
-
-    const send = (command: RpcCommand | RpcExtensionUIResponse) => {
-      if (proc.stdin?.writable) proc.stdin.write(`${JSON.stringify(command)}\n`);
-    };
     const toolTargets = new Map<string, string | undefined>();
-    let buffer = "";
-    let settled = false;
-    const processLine = (line: string) => {
-      if (!line.trim()) return;
-      let event: JsonAgentSessionEvent | RpcResponse | RpcExtensionUIRequest;
-      try {
-        event = JSON.parse(line) as typeof event;
-      } catch {
-        return;
-      }
-      if (!event || typeof event !== "object") return;
-      if (event.type === "extension_ui_request") {
-        // A background worker has no user to answer dialogs.
-        if (["select", "confirm", "input", "editor"].includes(event.method)) {
-          send({ type: "extension_ui_response", id: event.id, cancelled: true });
-        }
-        return;
-      }
-      if (event.type === "agent_settled") {
-        settled = true;
-        if (event.aborted) record.error ??= "Subagent run was aborted";
-        shutdown();
-        return;
-      }
-      if (event.type === "response" && event.id === "task" && event.command === "prompt") {
-        if (event.success && event.data.disposition !== "handled") return;
-        record.error ??= event.success
-          ? "An extension handled the subagent prompt before it reached the model"
-          : event.error;
-        shutdown();
-        return;
-      }
+    const onEvent = (event: AgentSessionEvent) => {
+      if (event.type === "agent_settled" && event.aborted)
+        record.error ??= "Subagent run was aborted";
       if (event.type === "tool_execution_start" || event.type === "tool_execution_end") {
         const { toolName: tool, toolCallId } = event;
         if (event.type === "tool_execution_start") {
@@ -573,40 +442,12 @@ export default function (pi: ExtensionAPI) {
       refreshUi();
     };
 
-    proc.stdout?.setEncoding("utf8").on("data", (data: string) => {
-      buffer += data;
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) processLine(line);
-    });
-    proc.stdout?.once("end", () => shutdown());
-    proc.stderr?.setEncoding("utf8").on("data", (data: string) => {
-      record.stderr = (record.stderr + data).slice(-OUTPUT_CAP_BYTES);
-    });
-    proc.on("error", (error) => {
-      record.error ??= `spawn failed: ${error.message}`;
-    });
-    proc.on("close", (code, signal) => {
-      if (buffer.trim()) processLine(buffer);
-      if (handle.stopStatus) {
-        finish(handle.stopStatus);
-        return;
-      }
-      if (signal || code !== 0) {
-        const stderr = record.stderr.trim().slice(0, 200);
-        record.error ??= signal
-          ? `terminated by signal ${signal}`
-          : `exited with code ${code}${stderr ? `: ${stderr}` : ""}`;
-      }
-      if (!settled) record.error ??= "Subagent exited before the run settled";
-      finish(record.error ? "failed" : "completed");
-    });
-
-    // Losing the parent also closes stdin and requests an orderly RPC shutdown.
-    proc.stdin?.on("error", (error) => {
-      if ((error as NodeJS.ErrnoException).code !== "EPIPE") record.error ??= error.message;
-    });
-    if (!handle.stopStatus) send({ type: "prompt", id: "task", message: `Task: ${record.task}` });
+    handle.done = runSubagentSession(record, lastCtx, controller.signal, onEvent)
+      .catch((error) => {
+        if (!handle.stopStatus)
+          record.error = error instanceof Error ? error.message : String(error);
+      })
+      .then(() => finish(handle.stopStatus ?? (record.error ? "failed" : "completed")));
   }
 
   /**
@@ -623,7 +464,7 @@ export default function (pi: ExtensionAPI) {
     for (const spec of specs) {
       let modelArg: string | undefined;
       let modelLabel: string;
-      let thinking: string | undefined;
+      let thinking: SubagentAttempt["thinking"];
       if (spec.model) {
         const resolved = resolveModel(catalogue, spec.model);
         if (!resolved.ok) {
@@ -728,7 +569,7 @@ export default function (pi: ExtensionAPI) {
   function destroySubagent(id: string): void {
     const handle = syncHandle(id);
     if (!handle) throw new Error(`${id} is unknown`);
-    if (statusOf(handle) === "running" && !handle.shutdown) {
+    if (statusOf(handle) === "running" && !handle.controller) {
       throw new Error(`${id} is still running outside this Pi runtime`);
     }
     store?.save(
@@ -742,7 +583,7 @@ export default function (pi: ExtensionAPI) {
       },
       "reserve",
     );
-    if (handle.shutdown) stopHandle(handle, "destroyed");
+    if (handle.controller) stopHandle(handle, "destroyed");
     registry.delete(id);
     refreshUi();
   }
@@ -855,7 +696,7 @@ export default function (pi: ExtensionAPI) {
     name: "subagent_create",
     label: "Subagent Create",
     description: [
-      "Spawn background subagents (isolated `pi` processes) and return their ids immediately.",
+      "Start background subagents with independent in-memory Pi sessions and return their ids immediately.",
       "Pass several tasks to run them in parallel.",
       "Use subagent_wait or subagent_result to follow up. Use subagent_retry to retry a failed or interrupted task.",
     ].join(" "),
@@ -1078,7 +919,7 @@ export default function (pi: ExtensionAPI) {
     name: "subagent_destroy",
     label: "Subagent Destroy",
     description:
-      "Kill the given subagents (SIGTERM, then SIGKILL) and remove them from the registry. Ids become invalid afterwards.",
+      "Cancel the given subagents and remove them from the registry. Ids become invalid afterwards.",
     parameters: Type.Object({ ids: IdsParam }),
 
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {

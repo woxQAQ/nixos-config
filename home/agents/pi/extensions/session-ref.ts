@@ -11,7 +11,6 @@
 import {
   SessionManager,
   type ExtensionAPI,
-  type ExtensionContext,
   type SessionInfo,
 } from "@earendil-works/pi-coding-agent";
 import {
@@ -29,11 +28,24 @@ const CACHE_TTL_MS = 10_000;
 const ESCAPE_SENTINEL = "\u0000PCT\u0000";
 const TOKEN_PATTERN = /%([0-9a-fA-F-]{4,36})/g;
 
-type SessionCache = {
-  cwd: string;
-  fetchedAt: number;
-  sessions: SessionInfo[];
-};
+function sessionIndex(cwd: string, id: string) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  let cache: { time: number; list: Promise<SessionInfo[]> } | undefined;
+
+  function list(force = false) {
+    if (!force && cache && Date.now() - cache.time < CACHE_TTL_MS) return cache.list;
+    const request = SessionManager.list(cwd, undefined, undefined, signal).catch((error) => {
+      if (signal.aborted) return [];
+      if (cache?.list === request) cache = undefined;
+      throw error;
+    });
+    cache = { time: Date.now(), list: request };
+    return request;
+  }
+
+  return { id, signal, list, close: () => controller.abort() };
+}
 
 function extractRefToken(textBeforeCursor: string): string | undefined {
   const match = textBeforeCursor.match(/(?:^|\s)%([^\s%]*)$/);
@@ -83,23 +95,17 @@ function buildReference(info: SessionInfo): string {
 }
 
 export default function (pi: ExtensionAPI): void {
-  let cache: SessionCache | undefined;
-  let currentSessionId: string | undefined;
+  let active: ReturnType<typeof sessionIndex> | undefined;
 
-  async function getSessions(ctx: ExtensionContext, force = false): Promise<SessionInfo[]> {
-    const fresh = cache && cache.cwd === ctx.cwd && Date.now() - cache.fetchedAt < CACHE_TTL_MS;
-    if (!force && fresh && cache) {
-      return cache.sessions;
-    }
-    const sessions = await SessionManager.list(ctx.cwd);
-    cache = { cwd: ctx.cwd, fetchedAt: Date.now(), sessions };
-    return sessions;
-  }
+  pi.on("session_shutdown", () => {
+    active?.close();
+    active = undefined;
+  });
 
-  pi.on("session_start", async (_event, ctx) => {
-    currentSessionId = ctx.sessionManager.getSessionId();
-    cache = undefined;
-    void getSessions(ctx);
+  pi.on("session_start", (_event, ctx) => {
+    const index = sessionIndex(ctx.cwd, ctx.sessionManager.getSessionId());
+    active = index;
+    if (ctx.mode !== "tui") return;
 
     ctx.ui.addAutocompleteProvider((current): AutocompleteProvider => {
       return {
@@ -113,17 +119,15 @@ export default function (pi: ExtensionAPI): void {
           cursorCol,
           options,
         ): Promise<AutocompleteSuggestions | null> {
+          if (index.signal.aborted || options.signal.aborted) return null;
           const currentLine = lines[cursorLine] ?? "";
           const token = extractRefToken(currentLine.slice(0, cursorCol));
           if (token === undefined) {
             return current.getSuggestions(lines, cursorLine, cursorCol, options);
           }
 
-          const sessions = (await getSessions(ctx)).filter((s) => s.id !== currentSessionId);
-          if (options.signal.aborted || sessions.length === 0) {
-            return current.getSuggestions(lines, cursorLine, cursorCol, options);
-          }
-
+          const sessions = (await index.list()).filter((s) => s.id !== index.id);
+          if (index.signal.aborted || options.signal.aborted) return null;
           const items = filterSessions(sessions, token);
           if (items.length === 0) {
             return current.getSuggestions(lines, cursorLine, cursorCol, options);
@@ -144,7 +148,8 @@ export default function (pi: ExtensionAPI): void {
   });
 
   pi.on("input", async (event, ctx) => {
-    if (!event.text.includes("%")) {
+    const index = active;
+    if (!index || !event.text.includes("%")) {
       return { action: "continue" };
     }
 
@@ -159,12 +164,13 @@ export default function (pi: ExtensionAPI): void {
         : { action: "continue" };
     }
 
-    const sessions = await getSessions(ctx, true);
+    const sessions = await index.list(true);
+    if (index.signal.aborted) return { action: "continue" };
     const unresolved: string[] = [];
     const references = new Map<string, string>();
 
     for (const token of tokens) {
-      const matches = sessions.filter((s) => s.id !== currentSessionId && s.id.startsWith(token));
+      const matches = sessions.filter((s) => s.id !== index.id && s.id.startsWith(token));
       if (matches.length === 0) {
         unresolved.push(`%${token}`);
         continue;

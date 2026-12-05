@@ -1,0 +1,104 @@
+import {
+  type AgentSessionEvent,
+  type ExtensionContext,
+  createAgentSessionRuntime,
+  createAgentSessionServices,
+  createAgentSessionFromServices,
+  createCodemodeExtension,
+  createMcpExtension,
+  createToolSearchExtension,
+  getAgentDir,
+  hasTrustRequiringProjectResources,
+  ProjectTrustStore,
+  SessionManager,
+  SettingsManager,
+} from "@earendil-works/pi-coding-agent";
+import type { SubagentAttempt } from "./subagent-store.ts";
+
+/** One isolated conversation, with tools and project resources rooted at the attempt's cwd. */
+export async function runSubagentSession(
+  record: SubagentAttempt,
+  parent: ExtensionContext,
+  signal: AbortSignal,
+  onEvent: (event: AgentSessionEvent) => void,
+): Promise<void> {
+  const { cwd } = record;
+  const agentDir = getAgentDir();
+  const settingsManager = SettingsManager.create(cwd, agentDir, { projectTrusted: false });
+  const trusted =
+    cwd === parent.cwd
+      ? parent.isProjectTrusted()
+      : (new ProjectTrustStore(agentDir).get(cwd) ??
+        (!hasTrustRequiringProjectResources(cwd) ||
+          settingsManager.getDefaultProjectTrust() === "always"));
+  settingsManager.setProjectTrusted(trusted);
+  const runtime = await createAgentSessionRuntime(
+    async ({ sessionManager }) => {
+      const services = await createAgentSessionServices({
+        cwd,
+        agentDir,
+        settingsManager,
+        modelRuntimeSignal: signal,
+        resourceLoaderOptions: {
+          extensionFactories: [
+            {
+              name: "codemode",
+              factory: createCodemodeExtension(),
+              builtin: true,
+              replaceable: true,
+            },
+            {
+              name: "tool-search",
+              factory: createToolSearchExtension(),
+              builtin: true,
+              replaceable: true,
+            },
+            { name: "mcp", factory: createMcpExtension(), builtin: true, replaceable: true },
+          ],
+        },
+      });
+      signal.throwIfAborted();
+      const name = record.modelArg;
+      const slash = name?.indexOf("/") ?? -1;
+      const model =
+        name && slash > 0
+          ? services.modelRuntime.getModel(name.slice(0, slash), name.slice(slash + 1))
+          : undefined;
+      if (name && !model) throw new Error(`Model ${name} is unavailable in ${cwd}`);
+      const child = await createAgentSessionFromServices({
+        services,
+        sessionManager,
+        model,
+        thinkingLevel: record.thinking,
+      });
+      return { ...child, services, diagnostics: services.diagnostics };
+    },
+    { cwd, agentDir, sessionManager: SessionManager.inMemory(cwd) },
+  );
+
+  const { session } = runtime;
+  const abort = () => {
+    void session.abort();
+  };
+  const unsubscribe = session.subscribe(onEvent);
+  signal.addEventListener("abort", abort, { once: true });
+  try {
+    signal.throwIfAborted();
+    await session.bindExtensions({ mode: "print", shutdownHandler: abort });
+    signal.throwIfAborted();
+    let handled = false;
+    await session.prompt(`Task: ${record.task}`, {
+      preflightResult(disposition) {
+        handled = disposition === "handled";
+        // Cancellation may have arrived during an asynchronous input hook.
+        if (signal.aborted && disposition === "started") queueMicrotask(abort);
+      },
+    });
+    if (handled)
+      throw new Error("An extension handled the subagent prompt before it reached the model");
+  } finally {
+    signal.removeEventListener("abort", abort);
+    unsubscribe();
+    await runtime.dispose();
+  }
+}

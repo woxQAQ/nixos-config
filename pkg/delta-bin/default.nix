@@ -33,8 +33,8 @@
 }:
 let
   hashes = {
-    x86_64-linux = "sha256-n4oQQ7UXzq5QXrEncHVfegQju+l7VrruPCkBMBe7ygM=";
-    aarch64-linux = "sha256-1bfbAopsd2jVas30xW0GVYI7SxzU3MLK/jS47iy5MD0=";
+    x86_64-linux = "sha256-bJKUNXN070OK61Qqk7uhNemdSv6yUggnc/3o514JNQU=";
+    aarch64-linux = "sha256-9EQ00Wy3dTsBI4Hy4PdLq9A5FlE74X6m5YJPaaDb/Qo=";
   };
   runtimeLibraryPath = lib.makeLibraryPath [
     stdenv.cc.cc.lib
@@ -66,10 +66,10 @@ in
 # Adapted from https://github.com/zed-industries/delta-nix.
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "delta-bin";
-  version = "0.28.4";
+  version = "0.31.1";
 
   src = fetchurl {
-    url = "https://github.com/zed-industries/delta-nix/releases/download/v${finalAttrs.version}/delta-linux-${stdenvNoCC.hostPlatform.parsed.cpu.name}.tar.gz";
+    url = "https://releases.delta.dev/releases/stable/${finalAttrs.version}/delta-linux-${stdenvNoCC.hostPlatform.parsed.cpu.name}.tar.gz";
     hash = hashes.${stdenvNoCC.hostPlatform.system};
   };
 
@@ -158,7 +158,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   meta = {
     description = "Delta, the AI coding assistant";
     homepage = "https://delta.dev";
-    changelog = "https://github.com/zed-industries/delta-nix/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.unfree;
     platforms = builtins.attrNames hashes;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];

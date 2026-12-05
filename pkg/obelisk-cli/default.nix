@@ -11,17 +11,17 @@ let
   skill = fetchFromGitHub {
     owner = "tommy0103";
     repo = "obelisk-skill";
-    rev = "506c221788d5377c08a297998f62e1783319a121";
-    hash = "sha256-J5Pl8/ZFxbUODDRMNUyqpLgs32gGJcfW9i+sXnuX+5Y=";
+    rev = "4eb18f43039f951159ce17a0bf5ea3ef233a6bae";
+    hash = "sha256-pDqy9cXYqlX4eDl1boezSEXbDJ/iH718WYcjdoDT0lA=";
   };
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "obelisk";
-  version = "0.3.2";
+  version = "0.4.0";
 
   src = fetchurl {
     url = "https://registry.npmjs.org/@obelisk-apps/cli/-/cli-${finalAttrs.version}.tgz";
-    hash = "sha256-W0xh6gjCFIJ6hwGTP4MeP+VRgwNi6NbJZ9HcXUFg0qk=";
+    hash = "sha256-+ccwsg5rer1MzxSBGXleCywJCwH+QT7g7sL1frFuO1o=";
   };
 
   nativeBuildInputs = [ makeWrapper ];
@@ -30,6 +30,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   # Upstream ships no Grok CLI / Delta IDE providers. We inject ours into the
   # unpacked dist tree and register them in the builtin provider registry.
+  # The patch anchors on upstream dist formatting, so every version bump in
+  # update.nu must regenerate it against the new tarball:
+  #   tar xzf cli-$version.tgz && $EDITOR package/dist/core/src/providers/builtins.js
+  #   diff -u --label a/... --label b/... ...
   patches = [ ./register-providers.patch ];
 
   postPatch = ''

@@ -1,11 +1,11 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
+import { startModelServer } from "./fixtures/model-server.mjs";
 import subagents from "../extensions/subagent.ts";
 
 function openSession(cwd) {
@@ -17,7 +17,9 @@ function openSession(cwd) {
     cwd,
     hasUI: false,
     ui: { setStatus() {} },
-    scopedModels: [],
+    model: { provider: "fixture", id: "test" },
+    isProjectTrusted: () => false,
+    scopedModels: [{ model: { provider: "fixture", id: "test" } }],
     modelRegistry: { getAvailable: () => [] },
     sessionManager: { getSessionFile: () => join(cwd, "session") },
   };
@@ -40,13 +42,7 @@ function openSession(cwd) {
     start: () => hooks.get("session_start")({}, ctx),
     close: () => hooks.get("session_shutdown")({}, ctx),
     run(action, args, signal) {
-      const entry = process.argv[1];
-      try {
-        process.argv[1] = fileURLToPath(new URL("./fixtures/rpc-worker.mjs", import.meta.url));
-        return tools.get(`subagent_${action}`).execute("test", args, signal, undefined, ctx);
-      } finally {
-        process.argv[1] = entry;
-      }
+      return tools.get(`subagent_${action}`).execute("test", args, signal, undefined, ctx);
     },
     notifications,
   };
@@ -54,6 +50,7 @@ function openSession(cwd) {
 
 test("parallel waits, opt-in delivery and evidence across attempts and sessions", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "subagent-attempts-"));
+  const stopServer = startModelServer(cwd);
   let session = openSession(cwd);
   try {
     await session.start();
@@ -72,12 +69,16 @@ test("parallel waits, opt-in delivery and evidence across attempts and sessions"
       if (snapshot.details.results.every((r) => r.activity?.latest.exitCode === 1)) break;
       await delay(10);
     } while (Date.now() < deadline);
-    assert.match(snapshot.content[0].text, /go test .\/quota \(error, exit 1/);
+    assert.match(snapshot.content[0].text, /FAIL quota.*error, exit 1/);
+    assert.deepEqual(readFileSync(join(cwd, "session-pids"), "utf8").trim().split("\n"), [
+      String(process.pid),
+      String(process.pid),
+    ]);
     const any = session.run("wait", { ids, until: "any", timeout_ms: 3000 });
     writeFileSync(join(cwd, "fail"), "");
     const outcome = await any;
     assert.deepEqual(outcome.structuredContent.pendingIds, [slow]);
-    assert.match(outcome.structuredContent.results[0].report, /edit owned.ts \(ok/);
+    assert.match(outcome.structuredContent.results[0].report, /write owned.ts \(ok/);
     assert.match(outcome.structuredContent.results[0].report, /FAIL quota/);
     assert.equal(session.notifications.length, 1);
     assert.equal(session.notifications[0].message.details.id, failed);
@@ -111,13 +112,22 @@ test("parallel waits, opt-in delivery and evidence across attempts and sessions"
     assert.equal(session.notifications[0].message.details.attempt, 3);
     const batch = await session.run("create", { tasks: [{ task: "hold1" }, { task: "hold2" }] });
     const held = batch.details.created.map((row) => row.id);
+    const pidFiles = ["hold1.pid", "hold2.pid"].map((name) => join(cwd, name));
+    const bashDeadline = Date.now() + 3000;
+    while (!pidFiles.every((file) => existsSync(file)) && Date.now() < bashDeadline)
+      await delay(10);
+    const pids = pidFiles.map((file) => Number(readFileSync(file, "utf8")));
     const duringDestroy = session.run("wait", { ids: held, until: "any", timeout_ms: 2000 });
     await session.run("destroy", { ids: [held[0]] });
     const destroyed = await duringDestroy;
     assert.deepEqual(destroyed.structuredContent.pendingIds, [held[1]]);
     assert.equal(destroyed.structuredContent.results[0].status, "destroyed");
+    assert.throws(() => process.kill(pids[0], 0), { code: "ESRCH" });
+    await session.close();
+    assert.throws(() => process.kill(pids[1], 0), { code: "ESRCH" });
   } finally {
     await session.close();
+    await stopServer();
     rmSync(cwd, { recursive: true, force: true });
   }
 }, 12000);
