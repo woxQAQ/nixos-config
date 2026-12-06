@@ -213,3 +213,42 @@ gc:
   # garbage collect all unused nix store entries(for the user - home-manager)
   # https://github.com/NixOS/nix/issues/8508
   nix-collect-garbage --delete-older-than 7d
+
+# Build and run the headless computer-use VM with a persistent state disk.
+[group('cua-vm')]
+cua-vm:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    vm_out=$({{ _nix }} build --no-link --no-update-lock-file --print-out-paths .#nixosConfigurations.cua-vm.config.system.build.vm)
+    state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/cua-vm"
+    mkdir -p "$state_dir"
+    export NIX_DISK_IMAGE="$state_dir/cua-vm.qcow2"
+    exec "$vm_out/bin/run-cua-vm-vm"
+
+# Build and run the headless computer-use VM with a temporary disk discarded on exit.
+[group('cua-vm')]
+cua-vm-ephemeral:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    vm_out=$({{ _nix }} build --no-link --no-update-lock-file --print-out-paths .#nixosConfigurations.cua-vm.config.system.build.vm)
+    tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/cua-vm.XXXXXX")
+    trap 'rm -rf "$tmp_dir"' EXIT
+    export NIX_DISK_IMAGE="$tmp_dir/cua-vm.qcow2"
+    "$vm_out/bin/run-cua-vm-vm"
+
+# Delete the persistent cua-vm state disk so the next boot starts fresh.
+[group('cua-vm')]
+cua-vm-reset:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    disk="${XDG_STATE_HOME:-$HOME/.local/state}/cua-vm/cua-vm.qcow2"
+    rm -f "$disk"
+    echo "Removed $disk"
+
+# Forward cua-vm's loopback x11vnc (:5900) to localhost:5900 over SSH.
+[group('cua-vm')]
+cua-vm-vnc:
+    ssh -N -L 5900:127.0.0.1:5900 \
+      -o StrictHostKeyChecking=no \
+      -o UserKnownHostsFile=/dev/null \
+      -p 2222 woxQAQ@127.0.0.1

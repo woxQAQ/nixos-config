@@ -1,35 +1,76 @@
-# cua-vm — headless computer-use guest under libvirt on woxQAQ.
-# The guest definition itself (domain XML, disk, NIC) is managed by hand in
-# virt-manager by decision; only the NixOS configuration inside is tracked
-# here. The session side is enabled via outputs/cua-vm.nix's home-modules.
+# cua-vm — declarative headless computer-use QEMU VM.
+#
+# Built directly on NixOS's qemu-vm.nix so the guest mounts the host's
+# /nix/store read-only and keeps only mutable state (/home, /var) in a sparse
+# qcow2 image. No ISO installation, no static libvirt DHCP IP, and easy
+# reset/ephemeral runs via `just cua-vm*`.
 {
+  modulesPath,
   stateVersion,
   username,
   ...
 }:
 {
-  imports = [ ./hardware-configuration.nix ];
+  imports = [ "${modulesPath}/virtualisation/qemu-vm.nix" ];
 
-  # EFI boot under libvirt (UEFI/OVMF in the guest definition).
-  boot.loader.systemd-boot.enable = true;
-  boot.loader.efi.canTouchEfiVariables = true;
+  virtualisation = {
+    memorySize = 8192;
+    cores = 4;
+    # Sparse qcow2 for mutable state (/home browser profile, /var); /nix/store
+    # comes read-only from the host.
+    diskSize = 16384;
+    # Pure headless guest; desktop lives inside Xvfb + i3 and is inspected
+    # over SSH-tunneled x11vnc when needed.
+    graphics = false;
+    # Loopback-only SSH forward so host harnesses reach a fixed address
+    # (127.0.0.1:2222) without DHCP discovery or LAN exposure.
+    forwardPorts = [
+      {
+        from = "host";
+        proto = "tcp";
+        host.address = "127.0.0.1";
+        host.port = 2222;
+        guest.port = 22;
+      }
+    ];
+  };
 
-  networking.hostName = "cua-vm";
+  # QEMU SLIRP user-mode networking originates sockets from the host QEMU
+  # process, so egress traffic traverses the host's TUN proxy transparently
+  # without running a proxy stack inside the guest.
+  networking = {
+    hostName = "cua-vm";
+    useDHCP = true;
+    firewall = {
+      enable = true;
+      allowPing = false;
+      allowedTCPPorts = [ 22 ];
+    };
+  };
 
-  # NAT through the libvirt default network; traffic leaves via the host's
-  # TUN proxy, so no proxy stack is needed inside the guest. networkmanager
-  # stays on from modules/x86_64-linux/system/net.nix and works fine over
-  # the virtio NIC; no static firewall holes are needed (all access is via
-  # the sshd port and loopback-bound VNC).
+  services.openssh = {
+    enable = true;
+    settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+      PermitRootLogin = "no";
+    };
+  };
 
-  users.users.${username}.openssh.authorizedKeys.keys = [
-    # Same keys as modules/x86_64-linux/system/users.nix; the guest does not
-    # import that module because it also wires desktop host membership.
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIErm4Zne8GJFo8zrGYcAyhZqZQbkV4sMlj5k0D+CbelW srkmyk@woxQAQ"
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHAVB5rGXF8TrlRrKwRwUGju/yrenIqy78osPf9itUkq root@woxMac"
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHOoMXR0qWpbMU+39FsJ9zUiD7q8yGgpG7RYUc3tasPN woxqaq@woxMac"
-  ];
+  users.users.${username} = {
+    isNormalUser = true;
+    home = "/home/${username}";
+    extraGroups = [ "wheel" ];
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIErm4Zne8GJFo8zrGYcAyhZqZQbkV4sMlj5k0D+CbelW srkmyk@woxQAQ"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHAVB5rGXF8TrlRrKwRwUGju/yrenIqy78osPf9itUkq root@woxMac"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHOoMXR0qWpbMU+39FsJ9zUiD7q8yGgpG7RYUc3tasPN woxqaq@woxMac"
+    ];
+  };
+
+  security.sudo.wheelNeedsPassword = false;
+  boot.tmp.cleanOnBoot = true;
+  documentation.nixos.enable = false;
 
   system.stateVersion = stateVersion;
-  nixpkgs.config.allowUnfree = true;
 }

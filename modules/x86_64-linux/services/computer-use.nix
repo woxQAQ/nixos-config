@@ -1,5 +1,5 @@
 # System side of the headless computer-use environment. The user side
-# (Xvfb/i3 session, services, browser flags) lives in home/nixos/computer-use.nix.
+# (Xvfb/i3 session, services, browser flags) lives in home/nixos/computer-use.
 {
   config,
   lib,
@@ -43,43 +43,36 @@ in
     # Mesa userspace for software GL under Xvfb.
     hardware.graphics.enable = true;
 
+    # Align timezone, locale, and NTP with the proxy exit region so the guest
+    # does not leak China-specific defaults behind a US/JP egress IP.
     time.timeZone = lib.mkForce timeZone;
-
-    # A sparse font set is itself a browser fingerprinting signal, so ship
-    # the same rich font set as the desktop. Kept in sync with
-    # modules/x86_64-linux/desktop/fonts.nix (that list also drives fontconfig
-    # defaults and kmscon, which the VM does not use; extracting a shared
-    # list would touch existing hosts' evaluation and is deliberately not
-    # done here).
-    fonts.packages = with pkgs; [
-      # icon fonts
-      material-icons
-      material-design-icons
-      font-awesome
-
-      # normal fonts
-      noto-fonts
-      noto-fonts-cjk-sans
-      noto-fonts-color-emoji
-      noto-fonts-monochrome-emoji
-      noto-fonts-cjk-serif
-
-      source-sans
-      source-serif
-      source-han-sans
-      source-han-serif
-
-      # nerdfonts
-      nerd-fonts.symbols-only
-      nerd-fonts.hack
-      maple-mono.NF-CN
-      ioskeley-chillround
-
-      b612
-      comic-neue
-      lxgw-wenkai-screen
-      inter-noto-sans-sc
-      chillroundf
+    i18n.defaultLocale = lib.mkForce "en_US.UTF-8";
+    i18n.extraLocaleSettings = lib.mkForce { };
+    networking.timeServers = lib.mkForce [
+      "0.nixos.pool.ntp.org"
+      "1.nixos.pool.ntp.org"
+      "2.nixos.pool.ntp.org"
+      "3.nixos.pool.ntp.org"
     ];
+
+    # Ship a stock-looking Linux desktop font set rather than the host's
+    # personal custom fonts (e.g. lxgw-wenkai, chillround, ioskeley): sparse
+    # fonts look headless, while rare personal fonts create a unique browser
+    # fingerprint.
+    fonts = {
+      fontDir.enable = true;
+      packages = with pkgs; [
+        dejavu_fonts
+        liberation_ttf
+        cantarell-fonts
+        ubuntu-classic
+        font-awesome
+
+        noto-fonts
+        noto-fonts-cjk-sans
+        noto-fonts-cjk-serif
+        noto-fonts-color-emoji
+      ];
+    };
   };
 }

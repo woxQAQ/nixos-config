@@ -1,12 +1,14 @@
 # Prebuilt release binary of agent-sh/computer-use-linux: an MCP server and
 # CLI that gives agents structured Linux desktop control (AT-SPI trees,
 # screenshots, compositor-aware window targeting, input synthesis). The
-# crate builds from source with cargo, but the release binaries are static
-# Rust builds for glibc systems, so we ship those instead.
+# upstream release binaries are dynamically linked against glibc, so we patch
+# their ELF interpreter and rpath with autoPatchelfHook rather than relying on
+# nix-ld.
 {
   lib,
   stdenvNoCC,
   fetchurl,
+  autoPatchelfHook,
 }:
 let
   # nixpkgs system -> upstream release asset target triple.
@@ -35,6 +37,8 @@ stdenvNoCC.mkDerivation {
     inherit (target) hash;
   };
 
+  nativeBuildInputs = [ autoPatchelfHook ];
+
   dontUnpack = true;
   dontConfigure = true;
   dontBuild = true;
@@ -43,6 +47,13 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
     install -Dm755 $src $out/bin/computer-use-linux
     runHook postInstall
+  '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+    $out/bin/computer-use-linux --help >/dev/null
+    runHook postInstallCheck
   '';
 
   # Upstream publishes a sibling .sha256 per asset; bump version and both

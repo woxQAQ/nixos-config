@@ -28,6 +28,16 @@
         User = "git";
         IdentitiesOnly = true;
       };
+      # Declarative local computer-use QEMU VM (loopback-only forward).
+      # Host keys rotate whenever the VM image is reset or run ephemerally.
+      "cua-vm" = {
+        HostName = "127.0.0.1";
+        Port = 2222;
+        User = "woxQAQ";
+        StrictHostKeyChecking = "no";
+        UserKnownHostsFile = "/dev/null";
+        LogLevel = "ERROR";
+      };
     };
   };
 }

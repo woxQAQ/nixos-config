@@ -39,15 +39,35 @@ let
     "--no-default-browser-check"
   ];
 
+  gsettingsSchemaDir = "${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}";
+
+  # Block xvfb.service transition to active until the X server actually accepts
+  # connections, avoiding first-boot race crashes in i3/autocutsel/x11vnc.
+  waitForX = pkgs.writeShellScript "cua-wait-x" ''
+    set -eu
+    for _ in $(seq 1 50); do
+      if ${pkgs.xdpyinfo}/bin/xdpyinfo -display ${display} >/dev/null 2>&1; then
+        exit 0
+      fi
+      sleep 0.1
+    done
+    echo "cua-wait-x: Xvfb on ${display} did not become ready in time" >&2
+    exit 1
+  '';
+
   # Exec'd by i3 once the X session is up.
   initScript = pkgs.writeShellScript "cua-init" ''
     set -eu
 
+    export DISPLAY=${display}
+    export NO_AT_BRIDGE=0
+    export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=''${XDG_RUNTIME_DIR}/bus}"
+
     # Make the X session visible to the systemd/dbus user manager, so MCP
     # servers and other user services started later inherit DISPLAY.
-    export DISPLAY=${display}
     ${pkgs.dbus}/bin/dbus-update-activation-environment --systemd \
-      DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP || true
+      DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP NO_AT_BRIDGE || true
 
     # This is an X11 session: drop any stale Wayland variables (left over
     # from a previous session), otherwise tools such as x11vnc refuse to
@@ -56,20 +76,26 @@ let
 
     # Enable the AT-SPI bridge so computer-use agents can read accessibility
     # trees. at-spi-bus-launcher derives org.a11y.Status.IsEnabled from this
-    # key.
-    GSETTINGS_BACKEND=dconf \
-      DBUS_SESSION_BUS_ADDRESS="unix:path=''${XDG_RUNTIME_DIR}/bus" \
-      ${pkgs.glib.bin}/bin/gsettings set org.gnome.desktop.interface toolkit-accessibility true \
-      >/dev/null 2>&1 || true
+    # key. Pass XDG_DATA_DIRS explicitly so gsettings locates the schema inside
+    # a minimal systemd user environment.
+    if ! GSETTINGS_BACKEND=dconf \
+      XDG_DATA_DIRS="${gsettingsSchemaDir}''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}" \
+      ${pkgs.glib.bin}/bin/gsettings set org.gnome.desktop.interface toolkit-accessibility true; then
+      echo "cua-init: failed to enable toolkit-accessibility via gsettings" >&2
+    fi
   '';
 
-  # Entry point for the host-side harness: pi connects over `ssh cua-vm
-  # cua-mcp-server`. A non-interactive SSH shell inherits neither DISPLAY nor
-  # XDG_RUNTIME_DIR from the i3 session, so the wrapper pins them before
-  # exec'ing the driver's MCP mode.
+  # Entry point for host-side harnesses over `ssh cua-vm cua-mcp-server`.
+  # A non-interactive SSH shell inherits neither DISPLAY nor the systemd user
+  # session bus, so the wrapper pins them before exec'ing the driver's MCP mode.
   cuaMcpServer = pkgs.writeShellScriptBin "cua-mcp-server" ''
     export DISPLAY=${display}
+    export XDG_SESSION_TYPE=x11
+    export XDG_CURRENT_DESKTOP=i3
+    export NO_AT_BRIDGE=0
     export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=''${XDG_RUNTIME_DIR}/bus"
+    export XDG_DATA_DIRS="${gsettingsSchemaDir}''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
     exec ${pkgs.computer-use-linux}/bin/computer-use-linux mcp "$@"
   '';
 in
@@ -104,6 +130,7 @@ in
       Service = {
         Type = "simple";
         ExecStart = "${pkgs.xvfb}/bin/Xvfb ${display} -screen 0 ${screen} -nolisten tcp";
+        ExecStartPost = "${waitForX}";
         Restart = "always";
         RestartSec = 2;
       };
@@ -121,6 +148,7 @@ in
         Type = "simple";
         Environment = [
           "DISPLAY=${display}"
+          "NO_AT_BRIDGE=0"
           "XDG_SESSION_TYPE=x11"
           "XDG_CURRENT_DESKTOP=i3"
         ];
@@ -172,7 +200,10 @@ in
     systemd.user.services.x11vnc = lib.mkIf cfg.vnc {
       Unit = {
         Description = "x11vnc (localhost) for manual access";
-        After = [ "xvfb.service" ];
+        After = [
+          "xvfb.service"
+          "i3.service"
+        ];
         Wants = [ "xvfb.service" ];
       };
       Install.WantedBy = [ "default.target" ];

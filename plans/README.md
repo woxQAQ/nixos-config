@@ -6,12 +6,12 @@
 
 ## 推荐执行顺序与状态
 
-| Plan                             | 内容                                                                     | Priority | Effort | 依赖 | 状态        |
-| -------------------------------- | ------------------------------------------------------------------------ | -------- | ------ | ---- | ----------- |
-| [001](001-desktop-boundaries.md) | 区分桌面共享配置与会话组件，处理 Noctalia/Qt 调色板关联                  | P1       | M      | 无   | DONE        |
-| [002](002-home-profiles.md)      | minimal / developer / workstation 显式组合用户环境                       | P1       | M      | 无   | DONE        |
-| [003](003-selfcloud-services.md) | 提取 Samba、Jellyfin、qBittorrent、Gitea，保留主机数据和硬件政策         | P1       | M      | 无   | TODO        |
-| [004](004-computer-use.md)       | cua-vm：headless computer-use 虚拟桌面（Xvfb + i3 + computer-use-linux） | P2       | L      | 无   | IN PROGRESS |
+| Plan                             | 内容                                                                     | Priority | Effort | 依赖 | 状态 |
+| -------------------------------- | ------------------------------------------------------------------------ | -------- | ------ | ---- | ---- |
+| [001](001-desktop-boundaries.md) | 区分桌面共享配置与会话组件，处理 Noctalia/Qt 调色板关联                  | P1       | M      | 无   | DONE |
+| [002](002-home-profiles.md)      | minimal / developer / workstation 显式组合用户环境                       | P1       | M      | 无   | DONE |
+| [003](003-selfcloud-services.md) | 提取 Samba、Jellyfin、qBittorrent、Gitea，保留主机数据和硬件政策         | P1       | M      | 无   | TODO |
+| [004](004-computer-use.md)       | cua-vm：headless computer-use 虚拟桌面（Xvfb + i3 + computer-use-linux） | P2       | L      | 无   | DONE |
 
 状态值：TODO、IN PROGRESS、DONE、BLOCKED（附原因）、REJECTED（附原因）。
 
@@ -23,7 +23,18 @@
 - 本次修改文件通过 `nixfmt --width=80 --check`、statix、deadnix；`git diff --check` 通过。
 - `just check` 首次因 `home/public/shell/tuios/default.nix` 的格式失败；后续复查时文件已符合格式，`nixfmt --width=80 --check` 与完整 `just check` 均通过，001 已完成。
 
-### 004 执行记录（2026-11-28，Phase 1–5 Nix 侧完成）
+### 004 执行记录（2026-12-06，重构为声明式 QEMU Cattle VM 并完成真机 E2E 验证）
+
+- 2026-11-28 首次落地了 Phase 1–5 的 libvirt 手工 VM 骨架但未实际装机；2026-12-06 复盘后改用 NixOS 原生 `qemu-vm.nix` 声明式轻 VM（把 Pet 变 Cattle），不再需要 virt-manager 手建、ISO 安装或回填 `hardware-configuration.nix` UUID。
+- 修复了 4 类隐患：
+  1. `pkg/computer-use-linux` 补齐 `autoPatchelfHook` 与 `installCheckPhase`，脱离 `nix-ld` 独立运行；
+  2. `outputs/cua-vm.nix` 剥离 `modules/x86_64-linux/system`、`packages`、`modules/public` 与 `developer.nix`，移除 `checkMutableConfig` 对 guest 内 repo checkout 的强依赖、消除重复 SSH 公钥与多余用户组；
+  3. `modules/x86_64-linux/services/computer-use.nix` 显式统一 `timeZone`/`defaultLocale`/`extraLocaleSettings = {}`/`timeServers`（移除国内 NTP 与 `zh_CN` locale 泄漏），改用标准 Linux 通用字体集替代宿主机个人定制字体；
+  4. `home/nixos/computer-use/default.nix` 为 `xvfb.service` 增加 `ExecStartPost` 就绪等待消除开机竞态，为 `cua-init` 和 `cua-mcp-server` 补全 `XDG_DATA_DIRS`（gsettings schema）、`DBUS_SESSION_BUS_ADDRESS`、`XDG_SESSION_TYPE=x11`、`XDG_CURRENT_DESKTOP=i3` 与 `NO_AT_BRIDGE=0`。
+- 新增 `just cua-vm` / `just cua-vm-ephemeral` / `just cua-vm-reset` / `just cua-vm-vnc` 入口，并在 `home/public/ssh.nix` 新增 `Host cua-vm`（`127.0.0.1:2222` 环回转发）。`mcp.json` 不再以只读 `home.file` 锁死，供任意 MCP harness 按 README 接入。
+- 真机 E2E 验证（临时磁盘冷启动）：5s SSH 就绪；无 `nix-ld`；`xvfb`/`i3`/`autocutsel-primary`/`autocutsel-clipboard`/`x11vnc` 五个 user service 全部 `active (running)` 且 `NRestarts = 0`；`x11vnc` 仅监听 `127.0.0.1:5900`；`computer-use-linux doctor`（`at_spi_enabled = true`、`x11_display = 1920x1080`、`i3` backend ok）、stdio MCP `initialize` 握手、Brave 无 CDP 启动 + `windows`/`apps`/`state`/`screenshot` 全部通过。
+
+### 004 初版记录（2026-11-28，Phase 1–5 Nix 侧骨架）
 
 - Phase 1：新增 `pkg/computer-use-linux`（v0.7.66 预编译二进制，x86_64/aarch64 hash 已固定）并接入 overlay；`nix build .#nixosConfigurations.woxQAQ.pkgs.computer-use-linux` 成功，`doctor` 可运行。
 - Phase 2：新增 `modules/x86_64-linux/services/computer-use.nix`（linger/AT-SPI/dconf/Mesa/字体/proxyRegion 时区）。字体列表以内联注释副本维护，与 `desktop/fonts.nix` 同步（提取共享会改变现有主机求值，plan 已声明不做）。
