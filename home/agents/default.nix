@@ -23,10 +23,6 @@ let
     "grok"
     "pi"
   ];
-  monitoredAgents = lib.genAttrs (lib.unique (
-    agentNames
-    ++ lib.optionals (cfg.profile == "full") ([ "t3code" ] ++ providerNames)
-  )) (name: agents.${name});
   mkAgentInstructions =
     {
       includeBashEditGuideance ? true,
@@ -105,10 +101,8 @@ in
     ./neuve.nix
     ./pi
     ./tuicr
-    (import ./update-notifier { packages = monitoredAgents; })
   ];
   home = {
-    # Each profile's package list also supplies the activated version manifest.
     packages =
       (map (name: agents.${name}) agentNames)
       ++ [
@@ -119,7 +113,6 @@ in
         agents.tuicr
       ]
       ++ lib.optionals (cfg.profile == "full") [
-        # Include the selected providers in both t3code and the update checks.
         pkgs.delta-bin
         agents.antigravity-hub
         (agents.t3code-desktop.override {
