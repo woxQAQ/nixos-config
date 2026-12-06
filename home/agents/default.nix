@@ -114,9 +114,11 @@ in
       ]
       ++ lib.optionals (cfg.profile == "full") [
         pkgs.delta-bin
+        pkgs.maka
         agents.antigravity-hub
         (agents.t3code-desktop.override {
           t3code = agents.t3code.override {
+            t3code-unwrapped = pkgs.t3code-material-icons.patchT3Code agents.t3code.unwrapped;
             providerPackages = map (name: agents.${name}) providerNames;
           };
         })

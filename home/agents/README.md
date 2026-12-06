@@ -10,6 +10,7 @@ use llm-agents flake to apply agent.
 - grok
 
 - t3code
+- maka
 - bb(cli)
 
 ## Layout

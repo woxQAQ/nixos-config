@@ -82,12 +82,14 @@ in
         ;
     };
     magpie = prev.callPackage ../pkg/magpie { };
+    maka = prev.callPackage ../pkg/maka { };
     neuve = prev.callPackage ../pkg/neuve { };
     obelisk-cli = prev.callPackage ../pkg/obelisk-cli { };
     otelcol = prev.callPackage ../pkg/otelcol { };
     removemacai = prev.callPackage ../pkg/removemacai { };
     yozai-font = prev.callPackage ../pkg/yozai-font { };
     resource-han-rounded = prev.callPackage ../pkg/resource-han-rounded { };
+    t3code-material-icons = prev.callPackage ../pkg/t3code-material-icons { };
     zed-editor-bin = prev.callPackage ../pkg/zed-editor-bin { };
   };
 }
