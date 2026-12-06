@@ -379,11 +379,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1795425419,
-        "narHash": "sha256-Nvw02VeZ4YDhRx3mXGPtUzIusMpf6TqE7Vkqm9vMUok=",
+        "lastModified": 1796567036,
+        "narHash": "sha256-Ok0pMmkN4NkWkVU4/pwRQpmLFXSZlD7bLCIN+4RLb4E=",
         "owner": "woxQAQ",
         "repo": "helix",
-        "rev": "d1d94e4a3e575924dd886537d4fc247b4ad42512",
+        "rev": "f696c625afe565f88e2661d71792343bcc3d8690",
         "type": "github"
       },
       "original": {
