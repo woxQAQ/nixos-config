@@ -32,7 +32,7 @@ def main [
     let rows = ($selected | par-each --threads $jobs {|package|
         let checker = $root | path join $package 'check-update.nu'
         if not ($checker | path exists) {
-            return [{package: $package, source: '', current: '', latest: '', status: 'error', url: '', error: 'Missing check-update.nu'}]
+            return [{package: $package, source: '', current: '', latest: '', status: 'skipped', url: '', error: ''}]
         }
         try {
             let output = (^$nu_executable --no-config-file $checker | complete)

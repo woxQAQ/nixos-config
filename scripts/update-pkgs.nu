@@ -105,9 +105,12 @@ def main [
     for group in ($selected | group-by package | transpose package updates) {
         let directory = $repo_root | path join pkg $group.package
         let updater = $directory | path join update.nu
+        if not ($updater | path exists) {
+            print --stderr $"Skipping ($group.package): missing update.nu."
+            continue
+        }
         print --stderr $"Updating ($group.package)…"
         let outcome = try {
-            if not ($updater | path exists) { error make {msg: 'Missing update.nu'} }
             let prepared = (
                 ^$nu_executable --no-config-file $updater ($group.updates | to json --raw)
                 | complete

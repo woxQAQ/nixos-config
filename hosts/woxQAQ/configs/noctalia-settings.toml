@@ -194,6 +194,7 @@ position = "bottom_right"
 media = false
 
 [plugin_settings."woxQAQ/stats"]
+additional_interfaces = ["waydroid0", "FlClash"]
 details_open_near_click = true
 details_placement = "attached"
 interval_seconds = 1

@@ -43,6 +43,10 @@ let
               lib.mkForce
                 [ ];
           }
+          (lib.mkIf (expected.environment == "niri") {
+            # config.kdl includes ./niri-hardware.kdl, which is host-specific.
+            home-manager.users.woxQAQ.xdg.configFile."niri/niri-hardware.kdl".text = "";
+          })
         ];
       };
       home = host.config.home-manager.users.woxQAQ;

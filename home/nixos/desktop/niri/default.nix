@@ -2,6 +2,7 @@
   pkgs,
   lib,
   osConfig,
+  config,
   ...
 }@args:
 let
@@ -13,6 +14,14 @@ in
     lib.mkMerge [
       (import ./conf args)
       {
+        assertions = [
+          {
+            assertion = config.xdg.configFile ? "niri/niri-hardware.kdl";
+            message = ''
+              Niri config.kdl includes ./niri-hardware.kdl, so hosts enabling modules.desktop.environment = "niri" must define xdg.configFile."niri/niri-hardware.kdl".
+            '';
+          }
+        ];
         home.packages = with pkgs; [
           xwayland-satellite
         ];

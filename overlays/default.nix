@@ -8,10 +8,10 @@ let
     };
 in
 {
-  package-sets = final: _prev: {
-    fast = mkNixpkgs inputs.nixpkgs-fast final.system;
-    stable = mkNixpkgs inputs.nixpkgs-stable final.system;
-    unstable = mkNixpkgs inputs.nixpkgs-unstable final.system;
+  package-sets = _final: prev: {
+    fast = mkNixpkgs inputs.nixpkgs-fast prev.stdenv.hostPlatform.system;
+    stable = mkNixpkgs inputs.nixpkgs-stable prev.stdenv.hostPlatform.system;
+    unstable = mkNixpkgs inputs.nixpkgs-unstable prev.stdenv.hostPlatform.system;
   };
 
   modifications = final: prev: {
