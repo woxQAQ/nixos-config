@@ -123,6 +123,7 @@ in
                 (old: {
                   patches = (old.patches or [ ]) ++ [
                     ./t3code-markdown-table.patch
+                    ./t3code-markdown-navigation.patch
                     ./t3code-nushell-highlight/t3code.patch
                   ];
                   preBuild = (old.preBuild or "") + ''
