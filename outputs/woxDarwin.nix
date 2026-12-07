@@ -13,6 +13,7 @@ let
     ../modules/public
     ../secrets/darwin.nix
     {
+      modules.flclash.enable = true;
       modules.darwin = {
         rime.enable = true;
         camera-push.enable = true;

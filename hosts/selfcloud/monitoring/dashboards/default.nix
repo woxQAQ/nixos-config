@@ -5,6 +5,7 @@ let
     node-exporter = import ./node-exporter.nix { inherit lib; };
     magpie = import ./magpie.nix { inherit lib; };
     hidpipe = import ./hidpipe.nix { inherit lib; };
+    flclash = import ./flclash.nix { inherit lib; };
   };
 in
 {

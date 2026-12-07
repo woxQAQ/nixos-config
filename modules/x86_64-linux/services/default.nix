@@ -5,6 +5,7 @@
     ./monitoring
     ./mac-camera
     ./otelcol.nix
+    ./flclash-collector.nix
     ./computer-use.nix
   ];
 }

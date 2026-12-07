@@ -47,24 +47,30 @@ in
     chillroundf = prev.callPackage ../pkg/chillroundf { };
     computer-use-linux = prev.callPackage ../pkg/computer-use-linux { };
     delta-bin = prev.callPackage ../pkg/delta-bin { };
-    # Vendored from nixpkgs: upstream removed flclash as unmaintained.
+    # On Darwin, repackage the official signed macOS DMG; on Linux, build from
+    # source (vendored from nixpkgs after upstream dropped flclash).
     # FlClash >= 0.9.4 needs Flutter >= 3.50; take flutter350 from the pinned
     # nixpkgs-flutter input until the main nixpkgs ships it. The GTK stack
     # comes from the same nixpkgs instance so the app and the rust_api
     # plugin's -sys crates link one consistent glib/gtk3.
+    flclash-bin = prev.callPackage ../pkg/flclash-bin { };
     flclash =
-      let
-        flutterPkgs = mkNixpkgs inputs.nixpkgs-flutter prev.stdenv.hostPlatform.system;
-      in
-      prev.callPackage ../pkg/flclash {
-        inherit (flutterPkgs)
-          flutter350
-          glib
-          gtk3
-          keybinder3
-          libayatana-appindicator
-          ;
-      };
+      if prev.stdenv.hostPlatform.isDarwin then
+        final.flclash-bin
+      else
+        let
+          flutterPkgs = mkNixpkgs inputs.nixpkgs-flutter prev.stdenv.hostPlatform.system;
+        in
+        prev.callPackage ../pkg/flclash {
+          inherit (flutterPkgs)
+            flutter350
+            glib
+            gtk3
+            keybinder3
+            libayatana-appindicator
+            ;
+        };
+    flclash-collector = prev.callPackage ../pkg/flclash-collector { };
     # Browser sign-in is broken until the Linux protocol branch lands upstream;
     # the same override also fixes the Wayland flags the C wrapper mangled.
     github-desktop = prev.callPackage ../pkg/github-desktop {

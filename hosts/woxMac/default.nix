@@ -8,6 +8,7 @@
 }:
 {
   imports = [
+    ./monitoring.nix
     ../../cert
   ];
 

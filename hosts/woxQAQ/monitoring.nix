@@ -21,6 +21,12 @@ in
 
   services.hidpipe.trace.endpoint = "http://${collector.listenAddress}:${toString collector.httpPort}/v1/traces";
 
+  modules.services.flclashCollector = {
+    enable = true;
+    user = "woxQAQ";
+    otlpEndpoint = "http://${collector.listenAddress}:${toString collector.httpPort}";
+  };
+
   modules.services.otelcol = {
     enable = true;
     endpoints = {

@@ -40,6 +40,6 @@ buildGoModule (finalAttrs: {
     homepage = "https://opentelemetry.io/docs/collector/";
     license = lib.licenses.asl20;
     mainProgram = "otelcol";
-    platforms = lib.platforms.linux;
+    platforms = lib.platforms.unix;
   };
 })
