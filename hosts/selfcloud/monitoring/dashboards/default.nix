@@ -1,17 +1,29 @@
 { lib, pkgs, ... }:
 let
-  dashboards = {
-    storage = import ./storage.nix { inherit lib; };
-    node-exporter = import ./node-exporter.nix { inherit lib; };
-    magpie = import ./magpie.nix { inherit lib; };
-    hidpipe = import ./hidpipe.nix { inherit lib; };
-    flclash = import ./flclash.nix { inherit lib; };
-  };
+  monitoringLib = import ../lib.nix;
+  dLib = import ./lib.nix { inherit lib monitoringLib; };
+  dashboardNames = [
+    "flclash"
+    "hidpipe"
+    "magpie"
+    "node-exporter"
+    "storage"
+  ];
+  dashboards = lib.genAttrs dashboardNames (
+    name:
+    import ./${name}.nix {
+      inherit
+        lib
+        dLib
+        monitoringLib
+        ;
+    }
+  );
 in
 {
   services.grafana.provision.dashboards.settings.providers = [
     {
-      name = "selfcloud-storage";
+      name = "selfcloud";
       orgId = 1;
       folder = "Selfcloud";
       type = "file";

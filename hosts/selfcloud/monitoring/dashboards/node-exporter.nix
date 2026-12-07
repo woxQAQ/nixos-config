@@ -1,6 +1,11 @@
-{ lib }:
+{
+  lib,
+  dLib,
+  ...
+}:
 let
-  inherit (import ./lib.nix { inherit lib; })
+  inherit (dLib)
+    datasources
     mkDashboard
     mkPanel
     mkTarget
@@ -14,6 +19,7 @@ let
   disk = ''${node},device!~"loop.*|ram.*|zram.*"'';
   network = ''${node},device!="lo"'';
   filesystem = ''${node},fstype!~"tmpfs|devtmpfs|overlay|squashfs|nsfs"'';
+
   panel =
     id: title: type: unit: expressions:
     mkPanel {
@@ -61,8 +67,8 @@ mkDashboard {
       query = "prometheus";
       refresh = 1;
       current = {
-        text = "Selfcloud storage";
-        value = "selfcloud-storage";
+        text = datasources.prometheusName;
+        value = datasources.prometheus.uid;
       };
     }
     {

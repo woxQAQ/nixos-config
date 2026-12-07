@@ -1,20 +1,39 @@
-{ lib }:
+{
+  lib,
+  dLib,
+  ...
+}:
 let
-  inherit (import ./lib.nix { inherit lib; })
+  inherit (dLib)
+    datasources
     mkDashboard
-    mkPanel
-    mkTarget
     grid
+    row
+    target
+    mkBucketVar
+    mkLabelVar
+    deltaTotal
+    deltaByLabel
+    traceSamplesOnly
+    widthOverride
+    colorOverride
+    unitOverride
+    renameRefId
+    binaryCalc
+    joinByField
+    filterFieldsByName
+    organize
+    mkAnalyticsHelpers
     ;
-  datasource = {
-    type = "prometheus";
-    uid = "selfcloud-storage";
-  };
+
+  traceDatasource = datasources.tempo;
+
   # OTLP ingestion preserves dots in metric and label names.
   identity = ''"service.name"="magpie","scope.name"="github.com/yetone/magpie"'';
   # Use the datasource formatter so regex values are also escaped as PromQL strings.
   selector = ''${identity},"gen_ai.provider.name"=~"$provider","gen_ai.request.model"=~"$model","magpie.agent"=~"$agent"'';
   metric = name: extra: ''{"${name}",${selector}${extra}}'';
+
   calls = metric "gen_ai.client.operation.duration_count" "";
   errors = metric "gen_ai.client.operation.duration_count" '',"error.type"!=""'';
   duration = metric "gen_ai.client.operation.duration_sum" "";
@@ -22,25 +41,18 @@ let
   tokens = metric "gen_ai.client.token.usage_sum" "";
   input = metric "gen_ai.client.token.usage_sum" '',"gen_ai.token.type"="input"'';
   output = metric "gen_ai.client.token.usage_sum" '',"gen_ai.token.type"="output"'';
-  # Magpie exports DELTA histograms with aggregationTemporality=1.
-  # VictoriaMetrics stores each batch unchanged. Sum the batches because
-  # increase() would mistake a smaller batch for a counter reset.
-  total = series: "sum(sum_over_time(${series}[$__range]))";
-  totalCalls = total calls;
-  totalErrors = "(${total errors} or (0 * ${totalCalls}))";
-  byModel =
-    series:
-    ''sum by (model) (label_replace(sum_over_time(${series}[$__range]), "model", "$1", "gen_ai.request.model", "(.*)"))'';
+
+  totalCalls = deltaTotal calls;
+  totalErrors = "(${deltaTotal errors} or (0 * ${totalCalls}))";
+  byModel = deltaByLabel "model" "gen_ai.request.model";
   modelCalls = byModel calls;
   modelErrors = "(${byModel errors} or (0 * ${modelCalls}))";
-  traceDatasource = {
-    type = "tempo";
-    uid = "victoriatraces-metrics";
-  };
+
   # Use the same spans for cache totals and hit rate, including zero cache usage.
   # Parent spans have no usage attributes and do not count toward either total.
   # Raw TraceQL strings preserve the backslashes from Grafana's regex formatter.
   traceSelector = ''{ resource.service.name = "magpie" && span.gen_ai.provider.name =~ `''${provider:regex}` && span.gen_ai.request.model =~ `''${model:regex}` && span.magpie.agent =~ `''${agent:regex}` && span.gen_ai.usage.cache_read.input_tokens >= 0 && span.gen_ai.usage.cache_creation.input_tokens >= 0 && span.gen_ai.usage.input_tokens >= 0 }'';
+
   traceTarget = refId: attribute: {
     inherit refId;
     datasource = traceDatasource;
@@ -52,6 +64,7 @@ let
     filters = [ ];
     exemplars = 0;
   };
+
   # With one grouping label, Tempo names each value field after the model.
   # Reduce these fields to one row per model in the cache tables.
   modelTraceTarget =
@@ -60,125 +73,19 @@ let
     // {
       query = "${traceSelector} | sum_over_time(span.gen_ai.usage.${attribute}) by (span.gen_ai.request.model)";
     };
-  row = id: title: y: {
-    inherit id title;
-    type = "row";
-    collapsed = false;
-    panels = [ ];
-    gridPos = grid 0 y 24 1;
-  };
-  target =
-    refId: expr: legendFormat:
-    mkTarget {
-      inherit refId expr legendFormat;
-    };
-  panel =
-    id: title: type: unit: gridPos: targets:
-    mkPanel {
-      inherit
-        id
-        title
-        type
-        datasource
-        gridPos
-        ;
-      unit = if unit == "short" then "locale" else unit;
-      interval = "$bucket";
-      fieldConfig.defaults = {
-        min = 0;
-        color.mode = "palette-classic";
-      }
-      // lib.optionalAttrs (unit == "short") { decimals = 0; }
-      // lib.optionalAttrs (unit == "percentunit") { max = 1; }
-      // lib.optionalAttrs (type == "timeseries") {
-        custom = {
-          drawStyle = if unit == "s" then "line" else "bars";
-          fillOpacity = if unit == "s" then 0 else 65;
-          lineWidth = if unit == "s" then 2 else 0;
-          showPoints = if unit == "s" then "auto" else "never";
-          pointSize = 3;
-          spanNulls = false;
-          stacking = {
-            mode = if unit == "s" then "none" else "normal";
-            group = "A";
-          };
-          scaleDistribution.type = "linear";
-          barAlignment = -1;
-          barWidthFactor = 0.85;
-          axisLabel = if unit == "s" then "调用耗时" else "时间桶内数量";
-        };
-      };
-      options =
-        if type == "timeseries" then
-          {
-            tooltip = {
-              mode = "multi";
-              sort = "desc";
-            };
-            legend = {
-              showLegend = true;
-              displayMode = "table";
-              placement = "bottom";
-              calcs = [ (if unit == "s" then "max" else "sum") ];
-            };
-          }
-        else if type == "piechart" then
-          {
-            pieType = "donut";
-            sort = "desc";
-            reduceOptions = {
-              calcs = [ "lastNotNull" ];
-              values = false;
-            };
-            legend = {
-              showLegend = true;
-              displayMode = "table";
-              placement = "right";
-              values = [
-                "value"
-                "percent"
-              ];
-            };
-            tooltip.mode = "single";
-          }
-        else if type == "table" then
-          {
-            showHeader = true;
-            cellHeight = "sm";
-            sortBy = [
-              {
-                displayName = "调用次数";
-                desc = true;
-              }
-            ];
-          }
-        else
-          {
-            colorMode = "value";
-            graphMode = "none";
-            justifyMode = "center";
-            reduceOptions.calcs = [ "lastNotNull" ];
-          };
-      targets = map (
-        query:
-        query
-        // {
-          instant = type != "timeseries";
-          range = type == "timeseries";
-          format = if type == "table" then "table" else "time_series";
-        }
-      ) targets;
-    };
-  stat =
-    id: title: x: unit: color: expression:
-    lib.recursiveUpdate
-      (panel id title "stat" unit (grid x 1 4 4) [ (target "A" expression title) ])
-      {
-        fieldConfig.defaults.color = {
-          mode = "fixed";
-          fixedColor = color;
-        };
-      };
+
+  inherit
+    (mkAnalyticsHelpers {
+      defaultSortBy = "调用次数";
+      barFillOpacity = 65;
+      barAxisLabel = "时间桶内数量";
+      lineAxisLabel = "调用耗时";
+      shortAsLocale = true;
+    })
+    panel
+    stat
+    ;
+
   # Tempo returns non-overlapping buckets. Sum all buckets for each total,
   # then divide the cache-read total by the input total for the hit rate.
   tracePanel =
@@ -193,15 +100,7 @@ let
         fieldConfig.defaults.noValue = "无数据";
         transformations = [ traceSamplesOnly ];
       };
-  # VictoriaTraces returns exemplar frames even with exemplars=0. They carry
-  # repeated bucket values and must not participate in token totals.
-  traceSamplesOnly = {
-    id = "filterFrames";
-    options.exclude = {
-      id = "byName";
-      options = "exemplar";
-    };
-  };
+
   # Tempo uses the model as the frame reference, so each cache table uses one
   # query and reduces all its model series without filtering by query reference.
   modelCachePanel =
@@ -227,39 +126,22 @@ let
               labelsToFields = false;
             };
           }
-          {
-            id = "organize";
-            options = {
-              indexByName = {
-                Field = 0;
-                Total = 1;
-              };
-              renameByName = {
-                Field = "模型";
-                Total = "Token 数";
-              };
+          (organize {
+            indexByName = {
+              Field = 0;
+              Total = 1;
             };
-          }
+            renameByName = {
+              Field = "模型";
+              Total = "Token 数";
+            };
+          })
         ];
       };
-  variable = name: label: sourceLabel: {
-    inherit name label datasource;
-    type = "query";
-    refresh = 2;
-    sort = 1;
-    multi = true;
-    includeAll = true;
-    allValue = ".*";
-    current = {
-      text = "全部";
-      value = [ "$__all" ];
-    };
-    # A plain output label avoids Grafana's legacy label_values parser for dotted labels.
-    query = {
-      query = ''query_result(count by (option) (label_replace(count_over_time({"gen_ai.client.operation.duration_count",${identity}}[$__range]), "option", "$1", "${sourceLabel}", "(.*)")))'';
-      refId = "${name}Variable";
-    };
-    regex = ''/option="([^"]+)"/'';
+
+  variable = mkLabelVar {
+    metric = "gen_ai.client.operation.duration_count";
+    inherit identity;
   };
 in
 mkDashboard {
@@ -282,49 +164,22 @@ mkDashboard {
     (variable "provider" "供应商" "gen_ai.provider.name")
     (variable "model" "模型" "gen_ai.request.model")
     (variable "agent" "Agent" "magpie.agent")
-    {
-      name = "bucket";
-      label = "最小统计粒度";
-      type = "interval";
-      query = "5m,15m,1h,6h,1d";
-      auto = true;
-      auto_count = 48;
-      auto_min = "5m";
-      current = {
-        text = "自动";
-        value = "$__auto_interval_bucket";
-      };
-      options = [
-        {
-          text = "自动";
-          value = "$__auto_interval_bucket";
-          selected = true;
-        }
-      ]
-      ++
-        map
-          (value: {
-            text = value;
-            inherit value;
-            selected = false;
-          })
-          [
-            "5m"
-            "15m"
-            "1h"
-            "6h"
-            "1d"
-          ];
-    }
+    (mkBucketVar [
+      "5m"
+      "15m"
+      "1h"
+      "6h"
+      "1d"
+    ])
   ];
   panels = [
     (row 100 "用量概览" 0)
     (stat 1 "调用总数" 0 "short" "blue" totalCalls)
     (stat 2 "错误次数" 4 "short" "red" totalErrors)
     (stat 3 "错误率" 8 "percentunit" "orange" "${totalErrors} / (${totalCalls} > 0)")
-    (stat 4 "Token 总量" 12 "short" "purple" (total tokens))
-    (stat 5 "输入 Token" 16 "short" "blue" (total input))
-    (stat 6 "输出 Token" 20 "short" "green" (total output))
+    (stat 4 "Token 总量" 12 "short" "purple" (deltaTotal tokens))
+    (stat 5 "输入 Token" 16 "short" "blue" (deltaTotal input))
+    (stat 6 "输出 Token" 20 "short" "green" (deltaTotal output))
 
     (tracePanel 16 "缓存读取 Token · Trace" "stat" "short" (grid 0 5 8 4) [
       (traceTarget "A" "cache_read.input_tokens")
@@ -348,54 +203,25 @@ mkDashboard {
               reducers = [ "sum" ];
             };
           }
-        ]
-        ++
-          map
-            ({ refId, name }: {
-              id = "renameByRegex";
-              filter = {
-                id = "byRefId";
-                options = refId;
-              };
-              options = {
-                regex = ".*";
-                renamePattern = name;
-              };
-            })
-            [
-              {
-                refId = "A";
-                name = "缓存读取";
-              }
-              {
-                refId = "B";
-                name = "完整输入";
-              }
-            ]
-        ++ [
+          (renameRefId {
+            refId = "A";
+            name = "缓存读取";
+          })
+          (renameRefId {
+            refId = "B";
+            name = "完整输入";
+          })
           {
             id = "concatenate";
             options.frameNameMode = "drop";
           }
-          {
-            id = "calculateField";
-            options = {
-              mode = "binary";
-              binary = {
-                left.matcher = {
-                  id = "byName";
-                  options = "缓存读取";
-                };
-                operator = "/";
-                right.matcher = {
-                  id = "byName";
-                  options = "完整输入";
-                };
-              };
-              alias = "缓存命中率";
-              replaceFields = true;
-            };
-          }
+          (binaryCalc {
+            left = "缓存读取";
+            op = "/";
+            right = "完整输入";
+            alias = "缓存命中率";
+            replaceFields = true;
+          })
         ];
         fieldConfig.defaults = {
           decimals = 2;
@@ -441,94 +267,44 @@ mkDashboard {
       {
         description = "按所选时间范围和筛选条件统计。空白表示缺少指标。平均耗时包含异常长调用，不代表实际编码时间。";
         transformations = [
-          {
-            id = "joinByField";
-            options = {
-              byField = "model";
-              mode = "outerTabular";
+          (joinByField {
+            byField = "model";
+            mode = "outerTabular";
+          })
+          (filterFieldsByName [
+            "model"
+            "Value #A"
+            "Value #B"
+            "Value #C"
+            "Value #D"
+            "Value #E"
+            "Value #F"
+          ])
+          (organize {
+            indexByName = {
+              model = 0;
+              "Value #A" = 1;
+              "Value #B" = 2;
+              "Value #C" = 3;
+              "Value #D" = 4;
+              "Value #E" = 5;
+              "Value #F" = 6;
             };
-          }
-          {
-            id = "filterFieldsByName";
-            options.include.names = [
-              "model"
-              "Value #A"
-              "Value #B"
-              "Value #C"
-              "Value #D"
-              "Value #E"
-              "Value #F"
-            ];
-          }
-          {
-            id = "organize";
-            options = {
-              indexByName = {
-                model = 0;
-                "Value #A" = 1;
-                "Value #B" = 2;
-                "Value #C" = 3;
-                "Value #D" = 4;
-                "Value #E" = 5;
-                "Value #F" = 6;
-              };
-              renameByName = {
-                model = "模型";
-                "Value #A" = "调用次数";
-                "Value #B" = "输入 Token";
-                "Value #C" = "输出 Token";
-                "Value #D" = "错误次数";
-                "Value #E" = "错误率";
-                "Value #F" = "平均耗时";
-              };
+            renameByName = {
+              model = "模型";
+              "Value #A" = "调用次数";
+              "Value #B" = "输入 Token";
+              "Value #C" = "输出 Token";
+              "Value #D" = "错误次数";
+              "Value #E" = "错误率";
+              "Value #F" = "平均耗时";
             };
-          }
+          })
         ];
         fieldConfig.overrides = [
-          {
-            matcher = {
-              id = "byName";
-              options = "模型";
-            };
-            properties = [
-              {
-                id = "custom.width";
-                value = 420;
-              }
-            ];
-          }
-          {
-            matcher = {
-              id = "byName";
-              options = "错误率";
-            };
-            properties = [
-              {
-                id = "unit";
-                value = "percentunit";
-              }
-              {
-                id = "decimals";
-                value = 2;
-              }
-            ];
-          }
-          {
-            matcher = {
-              id = "byName";
-              options = "平均耗时";
-            };
-            properties = [
-              {
-                id = "unit";
-                value = "s";
-              }
-              {
-                id = "decimals";
-                value = 2;
-              }
-            ];
-          }
+          (widthOverride "模型" 420)
+          (unitOverride "错误率" "percentunit" 2)
+          (unitOverride "平均耗时" "s" 2)
         ];
       }
     )
@@ -560,21 +336,19 @@ mkDashboard {
         transformations = [
           traceSamplesOnly
         ]
+        # Grafana normalizes Tempo's empty value-field name to Value.
+        # Leave the time field intact so the buckets can be joined.
         ++
           map
-            ({ refId, name }: {
-              id = "renameByRegex";
-              filter = {
-                id = "byRefId";
-                options = refId;
-              };
-              # Grafana normalizes Tempo's empty value-field name to Value.
-              # Leave the time field intact so the buckets can be joined.
-              options = {
-                regex = "^(?![Tt]ime$).*";
-                renamePattern = name;
-              };
-            })
+            (
+              x:
+              renameRefId (
+                x
+                // {
+                  regex = "^(?![Tt]ime$).*";
+                }
+              )
+            )
             [
               {
                 refId = "A";
@@ -594,101 +368,42 @@ mkDashboard {
               }
             ]
         ++ [
-          {
-            id = "joinByField";
-            options = {
-              byField = "time";
-              mode = "outer";
+          (joinByField {
+            byField = "time";
+            mode = "outer";
+          })
+          (binaryCalc {
+            left = "完整输入";
+            op = "-";
+            right = "缓存读取";
+            alias = "输入减缓存读取";
+          })
+          (binaryCalc {
+            left = "输入减缓存读取";
+            op = "-";
+            right = "缓存写入";
+            alias = "未缓存输入";
+          })
+          (organize {
+            excludeByName = {
+              "完整输入" = true;
+              "输入减缓存读取" = true;
             };
-          }
-          {
-            id = "calculateField";
-            options = {
-              mode = "binary";
-              binary = {
-                left.matcher = {
-                  id = "byName";
-                  options = "完整输入";
-                };
-                operator = "-";
-                right.matcher = {
-                  id = "byName";
-                  options = "缓存读取";
-                };
-              };
-              alias = "输入减缓存读取";
+            indexByName = {
+              time = 0;
+              "未缓存输入" = 1;
+              "缓存读取" = 2;
+              "缓存写入" = 3;
+              "输出" = 4;
             };
-          }
-          {
-            id = "calculateField";
-            options = {
-              mode = "binary";
-              binary = {
-                left.matcher = {
-                  id = "byName";
-                  options = "输入减缓存读取";
-                };
-                operator = "-";
-                right.matcher = {
-                  id = "byName";
-                  options = "缓存写入";
-                };
-              };
-              alias = "未缓存输入";
-            };
-          }
-          {
-            id = "organize";
-            options = {
-              excludeByName = {
-                "完整输入" = true;
-                "输入减缓存读取" = true;
-              };
-              indexByName = {
-                time = 0;
-                "未缓存输入" = 1;
-                "缓存读取" = 2;
-                "缓存写入" = 3;
-                "输出" = 4;
-              };
-            };
-          }
+          })
         ];
-        fieldConfig.overrides =
-          map
-            ({ name, color }: {
-              matcher = {
-                id = "byName";
-                options = name;
-              };
-              properties = [
-                {
-                  id = "color";
-                  value = {
-                    mode = "fixed";
-                    fixedColor = color;
-                  };
-                }
-              ];
-            })
-            [
-              {
-                name = "未缓存输入";
-                color = "purple";
-              }
-              {
-                name = "缓存读取";
-                color = "blue";
-              }
-              {
-                name = "缓存写入";
-                color = "orange";
-              }
-              {
-                name = "输出";
-                color = "green";
-              }
-            ];
+        fieldConfig.overrides = [
+          (colorOverride "未缓存输入" "purple")
+          (colorOverride "缓存读取" "blue")
+          (colorOverride "缓存写入" "orange")
+          (colorOverride "输出" "green")
+        ];
       }
     )
 
@@ -734,24 +449,21 @@ mkDashboard {
           }
         ];
         transformations = [
-          {
-            id = "organize";
-            options = {
-              excludeByName.Time = true;
-              indexByName = {
-                "gen_ai.provider.name" = 0;
-                "gen_ai.request.model" = 1;
-                "error.type" = 2;
-                Value = 3;
-              };
-              renameByName = {
-                "gen_ai.provider.name" = "供应商";
-                "gen_ai.request.model" = "模型";
-                "error.type" = "错误类型";
-                Value = "错误次数";
-              };
+          (organize {
+            excludeByName.Time = true;
+            indexByName = {
+              "gen_ai.provider.name" = 0;
+              "gen_ai.request.model" = 1;
+              "error.type" = 2;
+              Value = 3;
             };
-          }
+            renameByName = {
+              "gen_ai.provider.name" = "供应商";
+              "gen_ai.request.model" = "模型";
+              "error.type" = "错误类型";
+              Value = "错误次数";
+            };
+          })
         ];
       }
     )

@@ -1,20 +1,25 @@
-{ lib }:
+{
+  lib,
+  dLib,
+  monitoringLib,
+}:
 let
-  inherit (import ./lib.nix { inherit lib; })
+  inherit (dLib)
+    datasources
     mkDashboard
     mkPanel
     mkTarget
     grid
     ;
-  datasource = {
-    type = "prometheus";
-    uid = "selfcloud-storage";
-  };
-  node = ''host="selfcloud",job="node-exporter"'';
-  smart = ''host="selfcloud",job="smartctl"'';
-  filesystem = ''${node},mountpoint="/mnt/data"'';
-  attributes = ''smartctl_device_attribute{${smart},attribute_value_type="raw"'';
-  maintenance = ''${node},state="failed",name=~"storage-.*[.]service|btrfs-scrub@.*[.]service|smartd[.]service|mdmonitor[.]service"'';
+  inherit (monitoringLib.storageQueries)
+    node
+    smart
+    attributes
+    spaceUsed
+    failedUnits
+    ;
+  datasource = datasources.prometheus;
+
   panel =
     id: title: type: unit: expression:
     mkPanel {
@@ -70,9 +75,7 @@ mkDashboard {
     (panel 1 "RAID degraded disks, 0 = healthy" "stat" "short"
       ''max(node_md_degraded{${node},device="md0"})''
     )
-    (panel 2 "Data filesystem used" "gauge" "percentunit"
-      "1 - node_filesystem_avail_bytes{${filesystem}} / node_filesystem_size_bytes{${filesystem}}"
-    )
+    (panel 2 "Data filesystem used" "gauge" "percentunit" spaceUsed)
     (panel 3 "Disk temperature" "timeseries" "celsius"
       ''smartctl_device_temperature{${smart},temperature_type="current"}''
     )
@@ -86,7 +89,7 @@ mkDashboard {
       ''${attributes},attribute_id=~"4|193"}''
     )
     (panel 7 "Failed storage maintenance units, 0 = healthy" "stat" "short"
-      "max(node_systemd_unit_state{${maintenance}}) or vector(0)"
+      failedUnits
     )
     (panel 8 "SMART exporter available, 1 = healthy" "stat" "short"
       "max(up{${smart}}) or vector(0)"

@@ -1,21 +1,33 @@
-{ lib }:
+{
+  lib,
+  dLib,
+  ...
+}:
 let
-  inherit (import ./lib.nix { inherit lib; })
+  inherit (dLib)
+    datasources
     mkDashboard
     mkPanel
-    mkTarget
     grid
+    row
+    target
+    stackedBarCustom
+    timeseriesOptions
+    logsDatasourceVar
+    mkBucketVar
+    mkLabelVar
+    deltaTotal
+    deltaByLabel
+    overrideByName
+    widthOverride
+    unitOverride
+    joinByField
+    filterFieldsByName
+    organize
+    mkAnalyticsHelpers
     ;
 
-  datasource = {
-    type = "prometheus";
-    uid = "selfcloud-storage";
-  };
-
-  logsDatasource = {
-    type = "victoriametrics-logs-datasource";
-    uid = "\${logsDatasource}";
-  };
+  logsDatasource = datasources.logs;
 
   # OTLP ingestion preserves dots in metric and label names.
   identity = ''"service.name"="flclash-collector"'';
@@ -30,216 +42,69 @@ let
   closedConns = metric "flclash.connections.closed" "";
   activeConns = ''{"flclash.connections.active",${activeSelector}}'';
 
-  # flclash-collector exports DELTA counters with aggregationTemporality=1.
-  # VictoriaMetrics stores each batch unchanged; sum_over_time avoids false
-  # counter-reset inflation across FlClash or collector restarts.
-  total = series: "sum(sum_over_time(${series}[$__range]))";
-  totalBytes = total trafficAll;
-  totalDown = "(${total trafficDown} or (0 * ${totalBytes}))";
-  totalUp = "(${total trafficUp} or (0 * ${totalBytes}))";
-  totalProxy = "(${total trafficProxy} or (0 * ${totalBytes}))";
-
-  byLabel =
-    alias: label: series:
-    ''sum by (${alias}) (label_replace(sum_over_time(${series}[$__range]), "${alias}", "$1", "${label}", "(.*)"))'';
+  totalBytes = deltaTotal trafficAll;
+  totalDown = "(${deltaTotal trafficDown} or (0 * ${totalBytes}))";
+  totalUp = "(${deltaTotal trafficUp} or (0 * ${totalBytes}))";
+  totalProxy = "(${deltaTotal trafficProxy} or (0 * ${totalBytes}))";
 
   logsSelector = ''"service.name":="flclash-collector" AND "host.name":~"''${host:regex}" AND "proxy.group":~"''${proxy_group:regex}" AND "proxy.node":~"''${proxy_node:regex}" AND "process.name":~"''${process:regex}" AND "rule.type":~"''${rule:regex}" AND "destination.host":~"''${domain}"'';
 
-  row = id: title: y: {
-    inherit id title;
-    type = "row";
-    collapsed = false;
-    panels = [ ];
-    gridPos = grid 0 y 24 1;
-  };
-
-  target =
-    refId: expr: legendFormat:
-    mkTarget {
-      inherit refId expr legendFormat;
-    };
-
-  panel =
-    id: title: type: unit: gridPos: targets:
-    mkPanel {
-      inherit
-        id
-        title
-        type
-        datasource
-        gridPos
-        unit
-        ;
-      interval = "$bucket";
-      fieldConfig.defaults = {
-        min = 0;
-        color.mode = "palette-classic";
-      }
-      // lib.optionalAttrs (unit == "short") { decimals = 0; }
-      // lib.optionalAttrs (unit == "percentunit") {
-        max = 1;
-        decimals = 1;
-      }
-      // lib.optionalAttrs (type == "timeseries") {
-        custom = {
-          drawStyle = "bars";
-          fillOpacity = 70;
-          lineWidth = 0;
-          showPoints = "never";
-          spanNulls = false;
-          stacking = {
-            mode = "normal";
-            group = "A";
-          };
-          scaleDistribution.type = "linear";
-          barAlignment = -1;
-          barWidthFactor = 0.85;
-          axisLabel = "时间桶内流量";
-        };
-      };
-      options =
-        if type == "timeseries" then
-          {
-            tooltip = {
-              mode = "multi";
-              sort = "desc";
-            };
-            legend = {
-              showLegend = true;
-              displayMode = "table";
-              placement = "bottom";
-              calcs = [ "sum" ];
-            };
-          }
-        else if type == "piechart" then
-          {
-            pieType = "donut";
-            sort = "desc";
-            reduceOptions = {
-              calcs = [ "lastNotNull" ];
-              values = false;
-            };
-            legend = {
-              showLegend = true;
-              displayMode = "table";
-              placement = "right";
-              values = [
-                "value"
-                "percent"
-              ];
-            };
-            tooltip.mode = "single";
-          }
-        else if type == "table" then
-          {
-            showHeader = true;
-            cellHeight = "sm";
-            sortBy = [
-              {
-                displayName = "总流量";
-                desc = true;
-              }
-            ];
-          }
-        else
-          {
-            colorMode = "value";
-            graphMode = "none";
-            justifyMode = "center";
-            reduceOptions.calcs = [ "lastNotNull" ];
-          };
-      targets = map (
-        query:
-        query
-        // {
-          instant = type != "timeseries";
-          range = type == "timeseries";
-          format = if type == "table" then "table" else "time_series";
-        }
-      ) targets;
-    };
-
-  stat =
-    id: title: x: unit: color: expression:
-    lib.recursiveUpdate
-      (panel id title "stat" unit (grid x 1 4 4) [ (target "A" expression title) ])
-      {
-        fieldConfig.defaults.color = {
-          mode = "fixed";
-          fixedColor = color;
-        };
-      };
+  inherit
+    (mkAnalyticsHelpers {
+      defaultSortBy = "总流量";
+      barFillOpacity = 70;
+      barAxisLabel = "时间桶内流量";
+      percentDecimals = 1;
+    })
+    panel
+    stat
+    ;
 
   breakdownTable =
     id: title: alias: label: columnTitle: gridPos:
     lib.recursiveUpdate
       (panel id title "table" "bytes" gridPos [
-        (target "A" "${
-          byLabel alias label trafficDown
-        } or (0 * ${byLabel alias label trafficAll})" "下载")
-        (target "B"
-          "${byLabel alias label trafficUp} or (0 * ${byLabel alias label trafficAll})"
-          "上传"
-        )
-        (target "C" "${byLabel alias label trafficAll} > 0" "总流量")
-        (target "D" (byLabel alias label closedConns) "连接数")
+        (target "A" "${deltaByLabel alias label trafficDown} or (0 * ${
+          deltaByLabel alias label trafficAll
+        })" "下载")
+        (target "B" "${deltaByLabel alias label trafficUp} or (0 * ${
+          deltaByLabel alias label trafficAll
+        })" "上传")
+        (target "C" "${deltaByLabel alias label trafficAll} > 0" "总流量")
+        (target "D" (deltaByLabel alias label closedConns) "连接数")
       ])
       {
         transformations = [
-          {
-            id = "joinByField";
-            options = {
-              byField = alias;
-              mode = "outerTabular";
+          (joinByField {
+            byField = alias;
+            mode = "outerTabular";
+          })
+          (filterFieldsByName [
+            alias
+            "Value #A"
+            "Value #B"
+            "Value #C"
+            "Value #D"
+          ])
+          (organize {
+            indexByName = {
+              ${alias} = 0;
+              "Value #C" = 1;
+              "Value #A" = 2;
+              "Value #B" = 3;
+              "Value #D" = 4;
             };
-          }
-          {
-            id = "filterFieldsByName";
-            options.include.names = [
-              alias
-              "Value #A"
-              "Value #B"
-              "Value #C"
-              "Value #D"
-            ];
-          }
-          {
-            id = "organize";
-            options = {
-              indexByName = {
-                ${alias} = 0;
-                "Value #C" = 1;
-                "Value #A" = 2;
-                "Value #B" = 3;
-                "Value #D" = 4;
-              };
-              renameByName = {
-                ${alias} = columnTitle;
-                "Value #A" = "下载";
-                "Value #B" = "上传";
-                "Value #C" = "总流量";
-                "Value #D" = "连接数";
-              };
+            renameByName = {
+              ${alias} = columnTitle;
+              "Value #A" = "下载";
+              "Value #B" = "上传";
+              "Value #C" = "总流量";
+              "Value #D" = "连接数";
             };
-          }
+          })
         ];
         fieldConfig.overrides = [
-          {
-            matcher = {
-              id = "byName";
-              options = "连接数";
-            };
-            properties = [
-              {
-                id = "unit";
-                value = "locale";
-              }
-              {
-                id = "decimals";
-                value = 0;
-              }
-            ];
-          }
+          (unitOverride "连接数" "locale" 0)
         ];
       };
 
@@ -284,52 +149,40 @@ let
           custom.filterable = true;
         };
         overrides = widthOverrides ++ [
-          {
-            matcher = {
-              id = "byName";
-              options = "总流量";
-            };
-            properties = [
-              {
-                id = "custom.width";
-                value = 150;
-              }
-              {
-                id = "custom.cellOptions";
-                value = {
-                  type = "gauge";
-                  mode = "gradient";
-                  valueDisplayMode = "text";
-                };
-              }
-              {
-                id = "color";
-                value = {
-                  mode = "continuous-BlPu";
-                };
-              }
-            ];
-          }
-          {
-            matcher = {
-              id = "byName";
-              options = "连接数";
-            };
-            properties = [
-              {
-                id = "unit";
-                value = "locale";
-              }
-              {
-                id = "decimals";
-                value = 0;
-              }
-              {
-                id = "custom.width";
-                value = 90;
-              }
-            ];
-          }
+          (overrideByName "总流量" [
+            {
+              id = "custom.width";
+              value = 150;
+            }
+            {
+              id = "custom.cellOptions";
+              value = {
+                type = "gauge";
+                mode = "gradient";
+                valueDisplayMode = "text";
+              };
+            }
+            {
+              id = "color";
+              value = {
+                mode = "continuous-BlPu";
+              };
+            }
+          ])
+          (overrideByName "连接数" [
+            {
+              id = "unit";
+              value = "locale";
+            }
+            {
+              id = "decimals";
+              value = 0;
+            }
+            {
+              id = "custom.width";
+              value = 90;
+            }
+          ])
         ];
       };
       options = {
@@ -368,57 +221,31 @@ let
         {
           id = "convertFieldType";
           options = {
-            conversions = [
-              {
-                targetField = "total_bytes";
-                destinationType = "number";
-              }
-              {
-                targetField = "download_bytes";
-                destinationType = "number";
-              }
-              {
-                targetField = "upload_bytes";
-                destinationType = "number";
-              }
-              {
-                targetField = "connections";
-                destinationType = "number";
-              }
-            ];
+            conversions =
+              map
+                (targetField: {
+                  inherit targetField;
+                  destinationType = "number";
+                })
+                [
+                  "total_bytes"
+                  "download_bytes"
+                  "upload_bytes"
+                  "connections"
+                ];
             fields = { };
           };
         }
-        {
-          id = "filterFieldsByName";
-          options.include.names = fieldNames;
-        }
-        {
-          id = "organize";
-          options = {
-            inherit indexByName renameByName;
-          };
-        }
+        (filterFieldsByName fieldNames)
+        (organize {
+          inherit indexByName renameByName;
+        })
       ];
     };
 
-  variable = name: label: sourceLabel: {
-    inherit name label datasource;
-    type = "query";
-    refresh = 2;
-    sort = 1;
-    multi = true;
-    includeAll = true;
-    allValue = ".*";
-    current = {
-      text = "全部";
-      value = [ "$__all" ];
-    };
-    query = {
-      query = ''query_result(count by (option) (label_replace(count_over_time({"flclash.traffic.bytes",${identity}}[$__range]), "option", "$1", "${sourceLabel}", "(.*)")))'';
-      refId = "${name}Variable";
-    };
-    regex = ''/option="([^"]+)"/'';
+  variable = mkLabelVar {
+    metric = "flclash.traffic.bytes";
+    inherit identity;
   };
 in
 mkDashboard {
@@ -451,49 +278,15 @@ mkDashboard {
         value = "";
       };
     }
-    {
-      name = "bucket";
-      label = "最小统计粒度";
-      type = "interval";
-      query = "1m,5m,15m,1h,6h,1d";
-      auto = true;
-      auto_count = 48;
-      auto_min = "1m";
-      current = {
-        text = "自动";
-        value = "$__auto_interval_bucket";
-      };
-      options = [
-        {
-          text = "自动";
-          value = "$__auto_interval_bucket";
-          selected = true;
-        }
-      ]
-      ++
-        map
-          (value: {
-            text = value;
-            inherit value;
-            selected = false;
-          })
-          [
-            "1m"
-            "5m"
-            "15m"
-            "1h"
-            "6h"
-            "1d"
-          ];
-    }
-    {
-      name = "logsDatasource";
-      type = "datasource";
-      query = logsDatasource.type;
-      regex = "/^victorialogs$/";
-      refresh = 1;
-      hide = 2;
-    }
+    (mkBucketVar [
+      "1m"
+      "5m"
+      "15m"
+      "1h"
+      "6h"
+      "1d"
+    ])
+    logsDatasourceVar
   ];
   panels = [
     (row 100 "流量概览" 0)
@@ -501,7 +294,7 @@ mkDashboard {
     (stat 2 "总下载" 4 "bytes" "blue" totalDown)
     (stat 3 "总上传" 8 "bytes" "green" totalUp)
     (stat 4 "代理占比" 12 "percentunit" "orange" "${totalProxy} / (${totalBytes} > 0)")
-    (stat 5 "已关闭连接" 16 "locale" "semi-dark-blue" (total closedConns))
+    (stat 5 "已关闭连接" 16 "locale" "semi-dark-blue" (deltaTotal closedConns))
     (stat 6 "当前活跃连接" 20 "locale" "teal" "sum(${activeConns})")
 
     (row 101 "流量趋势" 5)
@@ -576,18 +369,7 @@ mkDashboard {
         }
       ];
       widthOverrides = [
-        {
-          matcher = {
-            id = "byName";
-            options = "目标域名 / IP";
-          };
-          properties = [
-            {
-              id = "custom.width";
-              value = 260;
-            }
-          ];
-        }
+        (widthOverride "目标域名 / IP" 260)
       ];
     })
     (mkPanel {
@@ -602,32 +384,13 @@ mkDashboard {
       fieldConfig.defaults = {
         min = 0;
         color.mode = "palette-classic";
-        custom = {
-          drawStyle = "bars";
-          fillOpacity = 70;
-          lineWidth = 0;
-          showPoints = "never";
-          spanNulls = false;
-          stacking = {
-            mode = "normal";
-            group = "A";
-          };
-          scaleDistribution.type = "linear";
-          barAlignment = -1;
-          barWidthFactor = 0.85;
+        custom = stackedBarCustom {
           axisLabel = "时间桶内流量";
+          fillOpacity = 70;
         };
       };
-      options = {
-        tooltip = {
-          mode = "multi";
-          sort = "desc";
-        };
-        legend = {
-          showLegend = true;
-          displayMode = "table";
-          placement = "bottom";
-          calcs = [ "sum" ];
+      options = timeseriesOptions {
+        extraLegend = {
           sortBy = "Total";
           sortDesc = true;
         };
@@ -684,59 +447,15 @@ mkDashboard {
         }
       ];
       widthOverrides = [
-        {
-          matcher = {
-            id = "byName";
-            options = "目标域名 / IP";
-          };
-          properties = [
-            {
-              id = "custom.width";
-              value = 280;
-            }
-          ];
-        }
-        {
-          matcher = {
-            id = "byName";
-            options = "进程";
-          };
-          properties = [
-            {
-              id = "custom.width";
-              value = 140;
-            }
-          ];
-        }
-        {
-          matcher = {
-            id = "byName";
-            options = "出站节点";
-          };
-          properties = [
-            {
-              id = "custom.width";
-              value = 180;
-            }
-          ];
-        }
-        {
-          matcher = {
-            id = "byName";
-            options = "命中规则";
-          };
-          properties = [
-            {
-              id = "custom.width";
-              value = 190;
-            }
-          ];
-        }
+        (widthOverride "目标域名 / IP" 280)
+        (widthOverride "进程" 140)
+        (widthOverride "出站节点" 180)
+        (widthOverride "命中规则" 190)
       ];
     })
 
     (row 105 "连接详单 · VictoriaLogs" 55)
-    {
+    (mkPanel {
       id = 16;
       title = "最近连接详单（最近 200 条）";
       description = "每条记录对应一次连接关闭或长连接检查点。展开单条记录可查看进程完整路径、目标 IP、命中规则详情、完整代理链与耗时。";
@@ -756,6 +475,6 @@ mkDashboard {
           expr = "${logsSelector} | sort by (_time) desc | limit 200";
         }
       ];
-    }
+    })
   ];
 }

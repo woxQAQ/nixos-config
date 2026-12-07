@@ -1,18 +1,39 @@
+{ config, pkgs, ... }:
+let
+  inherit (import ./lib.nix) datasources;
+in
 {
-  # Monitoring hub for the home network: metrics, logs and traces are stored
-  # here and explored through the built-in VMUI / VictoriaLogs UI. woxQAQ
-  # runs the node_exporter being scraped below and an OTLP gateway pushing
-  # into these endpoints.
+  # Monitoring hub for the home network: VictoriaMetrics / VictoriaLogs /
+  # VictoriaTraces + vmagent + Grafana, with provisioned dashboards and alerts.
+  # Remote hosts push OTLP telemetry here and expose node_exporter for scraping.
   imports = [
     ../../../modules/x86_64-linux/services
-    ./storage-monitoring.nix
+    ./exporters.nix
+    ./alerts.nix
     ./dashboards
   ];
 
-  services.grafana.settings.server = {
-    http_addr = "0.0.0.0";
-    domain = "grafana.selfcloud.lan";
-    root_url = "https://grafana.selfcloud.lan/";
+  services.grafana = {
+    settings.server = {
+      http_addr = "0.0.0.0";
+      domain = "grafana.selfcloud.lan";
+      root_url = "https://grafana.selfcloud.lan/";
+    };
+
+    # Grafana 13 packages the Prometheus datasource as a separate plugin.
+    declarativePlugins = [ pkgs.grafanaPlugins.prometheus ];
+
+    # A stable UID keeps provisioned dashboards and alert rules independent of
+    # the automatically assigned UIDs of the interactive datasources.
+    provision.datasources.settings.datasources = [
+      {
+        name = datasources.prometheusName;
+        inherit (datasources.prometheus) type uid;
+        access = "proxy";
+        url = "http://127.0.0.1:${toString config.modules.services.monitoring.ports.metrics}";
+        editable = false;
+      }
+    ];
   };
 
   modules.services.monitoring = {
