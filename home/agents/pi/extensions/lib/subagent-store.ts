@@ -115,6 +115,7 @@ export class SubagentStore {
       return text
         .slice(0, end)
         .split("\n")
+        .filter((line) => line.length > 0)
         .map((line) => JSON.parse(line) as Message);
     } catch (error) {
       if (isMissing(error)) return [];

@@ -13,6 +13,7 @@ function openSession(cwd) {
   const hooks = new Map();
   const tools = new Map();
   const notifications = [];
+  const usages = [];
   const ctx = {
     cwd,
     hasUI: false,
@@ -37,6 +38,7 @@ function openSession(cwd) {
     registerShortcut() {},
     registerToolRenderer() {},
     sendMessage: (message, options) => notifications.push({ message, options }),
+    appendUsage: (record) => usages.push(record),
   });
   return {
     start: () => hooks.get("session_start")({}, ctx),
@@ -45,6 +47,7 @@ function openSession(cwd) {
       return tools.get(`subagent_${action}`).execute("test", args, signal, undefined, ctx);
     },
     notifications,
+    usages,
   };
 }
 
@@ -110,18 +113,24 @@ test("parallel waits, opt-in delivery and evidence across attempts and sessions"
     await session.run("retry", { ids: [failed], notify: true });
     await session.run("wait", { ids: [failed] });
     assert.equal(session.notifications[0].message.details.attempt, 3);
-    const batch = await session.run("create", { tasks: [{ task: "hold1" }, { task: "hold2" }] });
+    const batch = await session.run("create", {
+      tasks: [{ task: "hold1" }, { task: "hold2" }],
+      notify: true,
+    });
     const held = batch.details.created.map((row) => row.id);
     const pidFiles = ["hold1.pid", "hold2.pid"].map((name) => join(cwd, name));
     const bashDeadline = Date.now() + 3000;
     while (!pidFiles.every((file) => existsSync(file)) && Date.now() < bashDeadline)
       await delay(10);
     const pids = pidFiles.map((file) => Number(readFileSync(file, "utf8")));
+    const notificationsBeforeDestroy = session.notifications.length;
     const duringDestroy = session.run("wait", { ids: held, until: "any", timeout_ms: 2000 });
     await session.run("destroy", { ids: [held[0]] });
     const destroyed = await duringDestroy;
     assert.deepEqual(destroyed.structuredContent.pendingIds, [held[1]]);
     assert.equal(destroyed.structuredContent.results[0].status, "destroyed");
+    assert.equal(session.notifications.length, notificationsBeforeDestroy);
+    assert.ok(session.usages.length > 0);
     assert.throws(() => process.kill(pids[0], 0), { code: "ESRCH" });
     await session.close();
     assert.throws(() => process.kill(pids[1], 0), { code: "ESRCH" });
@@ -173,7 +182,7 @@ test("interrupted legacy attempt reconstructs completed operations from its tran
     ];
     writeFileSync(
       join(directory, "1.jsonl"),
-      messages.map((message) => JSON.stringify(message)).join("\n") + "\n",
+      "\n" + messages.map((message) => JSON.stringify(message)).join("\n\n") + "\n\n",
     );
     await session.start();
     const result = await session.run("wait", { ids: [id, "unknown"], until: "any" });

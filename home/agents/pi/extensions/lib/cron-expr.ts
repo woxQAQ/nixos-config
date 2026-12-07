@@ -60,6 +60,8 @@ interface Field {
   name: string;
   min: number;
   max: number;
+  /** Upper bound for `*` and `value/step` expansion when `max` includes an alias (day-of-week 7). */
+  stepMax?: number;
   /** Three-letter names in ascending order, offset from `min`. */
   names?: string[];
 }
@@ -70,8 +72,9 @@ const FIELDS: Field[] = [
   { name: "day-of-month", min: 1, max: 31 },
   { name: "month", min: 1, max: 12, names: MONTH_NAMES },
   // Day-of-week keeps both 0 and 7 for Sunday through parsing; they are folded
-  // together once the field is complete, so "5-7" is Friday through Sunday.
-  { name: "day-of-week", min: 0, max: 7, names: DAY_NAMES },
+  // together once the field is complete, so "5-7" is Friday through Sunday,
+  // while wildcard/step expansion stops at 6 so "1/2" does not pick up 7 (Sunday).
+  { name: "day-of-week", min: 0, max: 7, stepMax: 6, names: DAY_NAMES },
 ];
 
 const IS_DAY_FIELD = (field: Field) =>
@@ -113,13 +116,20 @@ function parseField(text: string, field: Field): { values: Set<number> } | { err
       step = Number(stepText);
     }
 
+    const stepMax = field.stepMax ?? field.max;
     let from: number;
     let to: number;
     if (base === "*" || (base === "?" && IS_DAY_FIELD(field))) {
       from = field.min;
-      to = field.max;
+      to = stepMax;
     } else if (base.includes("-")) {
-      const [startText = "", endText = ""] = base.split("-");
+      const rangeParts = base.split("-");
+      if (rangeParts.length !== 2) {
+        return {
+          error: `"${base}" is not a valid range in the ${field.name} field (${rangeText(field)})`,
+        };
+      }
+      const [startText = "", endText = ""] = rangeParts;
       const start = parseValue(startText, field);
       const end = parseValue(endText, field);
       if (start === undefined || end === undefined) {
@@ -131,7 +141,7 @@ function parseField(text: string, field: Field): { values: Set<number> } | { err
         return {
           error:
             `"${base}" runs backwards in the ${field.name} field. ` +
-            `To wrap past the end of the range, list both sides: "${start}-${field.max},${field.min}-${end}"`,
+            `To wrap past the end of the range, list both sides: "${start}-${stepMax},${field.min}-${end}"`,
         };
       }
       from = start;
@@ -141,9 +151,15 @@ function parseField(text: string, field: Field): { values: Set<number> } | { err
       if (value === undefined) {
         return { error: `"${base}" is not valid in the ${field.name} field (${rangeText(field)})` };
       }
-      from = value;
-      // "5/10" reads as "from 5 to the end of the range, every 10th".
-      to = stepText === undefined ? value : field.max;
+      if (stepText === undefined) {
+        from = value;
+        to = value;
+      } else {
+        // "5/10" reads as "from 5 to the end of the range, every 10th".
+        // For day-of-week, normalize Sunday alias 7 to 0 before stepping.
+        from = value > stepMax ? field.min : value;
+        to = stepMax;
+      }
     }
     for (let value = from; value <= to; value += step) values.add(value);
   }
@@ -185,7 +201,8 @@ export function parseCronExpression(text: string): CronParseResult {
   const [minutes, hours, daysOfMonth, months, daysOfWeek] = sets;
   if (daysOfWeek.delete(7)) daysOfWeek.add(0);
 
-  const unrestricted = (part: string) => part.startsWith("*") || part.startsWith("?");
+  const unrestricted = (part: string) =>
+    part === "*" || part === "?" || part === "*/1" || part === "?/1";
   return {
     ok: true,
     spec: {

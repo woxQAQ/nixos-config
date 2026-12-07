@@ -1,6 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 async function runLazygit(ctx: ExtensionContext, directory?: string): Promise<void> {
@@ -9,6 +10,9 @@ async function runLazygit(ctx: ExtensionContext, directory?: string): Promise<vo
   }
 
   const targetDir = resolve(ctx.cwd, directory || ".");
+  if (!existsSync(targetDir)) {
+    throw new Error(`Directory does not exist: ${targetDir}`);
+  }
   const git = spawnSync("git", ["rev-parse", "--git-dir"], {
     cwd: targetDir,
     stdio: "ignore",
@@ -30,7 +34,7 @@ async function runLazygit(ctx: ExtensionContext, directory?: string): Promise<vo
         env: process.env,
       });
       if (result.error) {
-        if (result.error.code === "ENOENT") {
+        if ((result.error as NodeJS.ErrnoException).code === "ENOENT") {
           throw new Error("lazygit is not installed or is not available on PATH");
         }
         throw result.error;

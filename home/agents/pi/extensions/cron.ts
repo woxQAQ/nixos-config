@@ -82,9 +82,10 @@ type Schedule =
 interface CronRun {
   iteration: number;
   subagentId: string;
-  /** The prompt and schedule this iteration was dispatched with, frozen for the report. */
+  /** The prompt, schedule, and model this iteration was dispatched with, frozen for the report. */
   prompt: string;
   scheduleText: string;
+  model?: string;
   startedAt: number;
   status: SubagentEndStatus | "running";
   endedAt?: number;
@@ -125,7 +126,7 @@ function parseInterval(text: string): number | undefined {
   for (const [, amount, unit] of normalized.matchAll(/(\d+(?:\.\d+)?)([smh])/g)) {
     total += Number(amount) * UNIT_MS[unit];
   }
-  return total;
+  return Number.isFinite(total) ? total : undefined;
 }
 
 /** Compact duration: 42s, 12m09s, 1h07m. */
@@ -166,7 +167,7 @@ function readSchedule(
   // A macro such as @daily is one token; a plain expression is five.
   const width = first.startsWith("@") ? 1 : 5;
 
-  const intervalMs = parseInterval(first);
+  const intervalMs = prefix ? undefined : parseInterval(first);
   if (intervalMs !== undefined) {
     if (intervalMs < MIN_INTERVAL_MS) {
       return {
@@ -184,12 +185,15 @@ function readSchedule(
   const { head, rest } = takeTokens(body, width);
   const parsed = parseCronExpression(head);
   if (parsed.ok) {
-    // A prompt that starts with another cron-shaped token is far more likely to
-    // be a seconds-prefixed expression; the prompt is the ambiguous side, so it
-    // has to say so explicitly.
+    // A prompt that starts with a valid day-of-week token such that tokens 2..6
+    // also parse as a five-field cron expression is likely a seconds-prefixed
+    // expression; require an explicit cron: prefix to disambiguate.
     const following = /^\S+/.exec(rest)?.[0];
-    if (!prefix && width === 5 && following && CRON_FIELD_LIKE.test(following)) {
-      return { ok: false, error: secondsHint(`${head} ${following}`) };
+    if (!prefix && width === 5 && following) {
+      const shifted = `${head.split(/\s+/).slice(1).join(" ")} ${following}`;
+      if (parseCronExpression(shifted).ok) {
+        return { ok: false, error: secondsHint(`${head} ${following}`, head) };
+      }
     }
     return { ok: true, schedule: { kind: "cron", spec: parsed.spec, text: head }, rest };
   }
@@ -204,17 +208,16 @@ function readSchedule(
 }
 
 /** Six cron fields: the extra leading field is read as seconds, which we do not schedule on. */
-function secondsHint(expression: string): string {
+function secondsHint(expression: string, fiveFieldHead?: string): string {
   const [, ...five] = expression.trim().split(/\s+/);
+  const escapeHint = fiveFieldHead
+    ? ` If your prompt really starts with that extra word, prefix the expression with cron: ("cron:${fiveFieldHead}").`
+    : "";
   return (
-    `"${expression}" reads as a six-field expression; seconds are not supported, drop the leading field ("${five.join(" ")}"). ` +
-    `If your prompt really starts with that extra word, prefix the expression with cron: ("cron:${five.join(" ")}").`
+    `"${expression}" reads as a six-field expression; seconds are not supported, drop the leading field ("${five.join(" ")}").` +
+    escapeHint
   );
 }
-
-/** A token that could stand in a cron field; used to spot a seconds-prefixed expression. */
-const CRON_FIELD_LIKE =
-  /^(?:\*|\?|\d+|[A-Za-z]{3})(?:[-/][0-9A-Za-z]+)*(?:,(?:\*|\d+|[A-Za-z]{3})(?:[-/][0-9A-Za-z]+)*)*$/;
 
 /** The first `count` whitespace-separated tokens of `text`, plus what follows them. */
 function takeTokens(text: string, count: number): { head: string; rest: string } {
@@ -450,7 +453,7 @@ export default function (pi: ExtensionAPI) {
   /** Deliver an iteration's outcome to the orchestrating agent. */
   function notifyMain(job: CronJob, run: CronRun): void {
     const lines = [
-      `${statusIcon(run.status)} ${job.id} iteration #${run.iteration} ${run.status} — subagent ${run.subagentId}, ${run.scheduleText}${job.model ? `, ${job.model}` : ""}`,
+      `${statusIcon(run.status)} ${job.id} iteration #${run.iteration} ${run.status} — subagent ${run.subagentId}, ${run.scheduleText}${run.model ? `, ${run.model}` : ""}`,
     ];
     if (run.error) lines.push(`Error: ${run.error.split("\n")[0]}`);
     lines.push("", "Prompt:", run.prompt.trim(), "");
@@ -550,6 +553,7 @@ export default function (pi: ExtensionAPI) {
       subagentId: handle.id,
       prompt: job.prompt,
       scheduleText: scheduleLabel(job.schedule),
+      model: job.model,
       startedAt: Date.now(),
       status: "running",
     });
@@ -560,6 +564,12 @@ export default function (pi: ExtensionAPI) {
   function startJob(spec: NewJobSpec, ctx: ExtensionContext): CronJob | string {
     if (jobs.size >= MAX_JOBS) {
       return `Already ${jobs.size} cron jobs; the maximum is ${MAX_JOBS}. Stop one first.`;
+    }
+    if (nextFireAt(spec.schedule, Date.now()) === undefined) {
+      return `${scheduleLabel(spec.schedule)} never fires; check the day-of-month and month fields.`;
+    }
+    if (!requestSubagentService()) {
+      return "the subagent extension is not loaded (subagent.ts)";
     }
     lastCtx = ctx;
     const job: CronJob = {
@@ -669,6 +679,13 @@ export default function (pi: ExtensionAPI) {
     }
     jobs.clear();
     refreshUi();
+  });
+
+  pi.on("tool_result", (event) => {
+    if (!event.toolName.startsWith("cron_")) return;
+    return (event.details as { isError?: boolean } | undefined)?.isError
+      ? { isError: true }
+      : undefined;
   });
 
   pi.registerCommand("cron", {
@@ -1019,7 +1036,18 @@ export default function (pi: ExtensionAPI) {
         };
       }
 
+      if (job.stopRequested) {
+        return {
+          content: [
+            { type: "text", text: `Cron job ${job.id} is stopping and cannot be updated.` },
+          ],
+          details: { jobId: job.id, isError: true },
+        };
+      }
+
+      // Validate all fields before mutating the job so a partial error leaves it intact.
       const changed: string[] = [];
+      let nextPrompt: string | undefined;
       if (params.prompt !== undefined) {
         const prompt = params.prompt.trim();
         if (!prompt) {
@@ -1028,9 +1056,11 @@ export default function (pi: ExtensionAPI) {
             details: { jobId: job.id, isError: true },
           };
         }
-        job.prompt = prompt;
+        nextPrompt = prompt;
         changed.push("prompt");
       }
+
+      let nextSchedule: Schedule | undefined;
       if (params.schedule !== undefined) {
         const schedule = parseScheduleArgument(params.schedule);
         if (!schedule.ok) {
@@ -1039,14 +1069,27 @@ export default function (pi: ExtensionAPI) {
             details: { jobId: job.id, isError: true },
           };
         }
-        job.schedule = schedule.schedule;
-        if (!job.stopRequested) scheduleNext(job);
+        if (nextFireAt(schedule.schedule, Date.now()) === undefined) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: `${scheduleLabel(schedule.schedule)} never fires; check the day-of-month and month fields.`,
+              },
+            ],
+            details: { jobId: job.id, isError: true },
+          };
+        }
+        nextSchedule = schedule.schedule;
         changed.push("schedule");
       }
+
+      let modelChanged = false;
+      let nextModel: string | undefined;
       if (params.model !== undefined) {
         const query = params.model.trim();
         if (query === "inherit") {
-          job.model = undefined;
+          nextModel = undefined;
         } else {
           const resolved = resolveModel(availableModels(ctx), query);
           if (!resolved.ok) {
@@ -1055,10 +1098,18 @@ export default function (pi: ExtensionAPI) {
               details: { jobId: job.id, isError: true },
             };
           }
-          job.model = resolved.model;
+          nextModel = resolved.model;
         }
+        modelChanged = true;
         changed.push("model");
       }
+
+      if (nextPrompt !== undefined) job.prompt = nextPrompt;
+      if (nextSchedule !== undefined) {
+        job.schedule = nextSchedule;
+        scheduleNext(job);
+      }
+      if (modelChanged) job.model = nextModel;
 
       refreshUi();
       const upcoming = previewFires(job.schedule, Date.now(), 3);

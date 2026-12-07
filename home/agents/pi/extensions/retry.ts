@@ -2,7 +2,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { ImageContent, TextContent, UserMessage } from "@earendil-works/pi-ai";
 
 interface RetryTarget {
-  parentId: string;
+  entryId: string;
   content: string | (TextContent | ImageContent)[];
 }
 
@@ -22,12 +22,7 @@ export default function (pi: ExtensionAPI) {
         const entry = branch[i];
         if (entry.type !== "message" || entry.message.role !== "user") continue;
         const message: UserMessage = entry.message;
-        if (!entry.parentId) {
-          // The first entry of a session has no parent to rewind onto.
-          ctx.ui.notify("Cannot retry the session's first message", "warning");
-          return;
-        }
-        target = { parentId: entry.parentId, content: message.content };
+        target = { entryId: entry.id, content: message.content };
         break;
       }
 
@@ -36,12 +31,22 @@ export default function (pi: ExtensionAPI) {
         return;
       }
 
-      // Abandon the old attempt on a side branch, then resend the prompt.
-      const result = await ctx.navigateTree(target.parentId, { summarize: false });
+      // Navigating to the user message entry itself moves the leaf to its parent
+      // (including root) without accidentally rewinding past an earlier user or
+      // custom message, then restore any pre-existing editor text.
+      const savedEditor = ctx.hasUI ? ctx.ui.getEditorText() : "";
+      let result: { cancelled: boolean };
+      try {
+        result = await ctx.navigateTree(target.entryId, { summarize: false });
+      } catch (error) {
+        ctx.ui.notify(error instanceof Error ? error.message : String(error), "error");
+        return;
+      }
       if (result.cancelled) {
         ctx.ui.notify("Retry cancelled", "info");
         return;
       }
+      if (ctx.hasUI) ctx.ui.setEditorText(savedEditor);
 
       const preview =
         typeof target.content === "string"

@@ -15,6 +15,15 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { SubagentAttempt } from "./subagent-store.ts";
 
+/** Tools that require interactive TUI mode or should not recurse inside a subagent. */
+const BLOCKED_SUBAGENT_TOOLS = new Set(["lazygit", "tuicr"]);
+
+function isSubagentAllowedTool(name: string): boolean {
+  return (
+    !BLOCKED_SUBAGENT_TOOLS.has(name) && !name.startsWith("subagent_") && !name.startsWith("cron_")
+  );
+}
+
 /** One isolated conversation, with tools and project resources rooted at the attempt's cwd. */
 export async function runSubagentSession(
   record: SubagentAttempt,
@@ -57,21 +66,27 @@ export async function runSubagentSession(
           ],
         },
       });
-      signal.throwIfAborted();
-      const name = record.modelArg;
-      const slash = name?.indexOf("/") ?? -1;
-      const model =
-        name && slash > 0
-          ? services.modelRuntime.getModel(name.slice(0, slash), name.slice(slash + 1))
-          : undefined;
-      if (name && !model) throw new Error(`Model ${name} is unavailable in ${cwd}`);
-      const child = await createAgentSessionFromServices({
-        services,
-        sessionManager,
-        model,
-        thinkingLevel: record.thinking,
-      });
-      return { ...child, services, diagnostics: services.diagnostics };
+      try {
+        signal.throwIfAborted();
+        const name = record.modelArg;
+        const slash = name?.indexOf("/") ?? -1;
+        const model =
+          name && slash > 0
+            ? services.modelRuntime.getModel(name.slice(0, slash), name.slice(slash + 1))
+            : undefined;
+        if (name && !model) throw new Error(`Model ${name} is unavailable in ${cwd}`);
+        const child = await createAgentSessionFromServices({
+          services,
+          sessionManager,
+          model,
+          thinkingLevel: record.thinking,
+        });
+        return { ...child, services, diagnostics: services.diagnostics };
+      } catch (error) {
+        services.resourceLoader.getExtensions().runtime.invalidate?.();
+        await services.modelRuntime.settleCredentialWrites();
+        throw error;
+      }
     },
     { cwd, agentDir, sessionManager: SessionManager.inMemory(cwd) },
   );
@@ -86,8 +101,15 @@ export async function runSubagentSession(
     signal.throwIfAborted();
     await session.bindExtensions({ mode: "print", shutdownHandler: abort });
     signal.throwIfAborted();
+    const activeTools = session.getActiveToolNames();
+    const filteredTools = activeTools.filter(isSubagentAllowedTool);
+    if (filteredTools.length !== activeTools.length) {
+      session.setActiveToolsByName(filteredTools);
+    }
     let handled = false;
     await session.prompt(`Task: ${record.task}`, {
+      expandPromptTemplates: false,
+      source: "extension",
       preflightResult(disposition) {
         handled = disposition === "handled";
         // Cancellation may have arrived during an asynchronous input hook.

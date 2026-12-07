@@ -54,7 +54,12 @@ function contentText(content: unknown): string {
   if (!Array.isArray(content)) return "";
   return content
     .filter((part): part is { type: "text"; text: string } => {
-      return typeof part === "object" && part !== null && part.type === "text";
+      return (
+        typeof part === "object" &&
+        part !== null &&
+        (part as { type?: unknown }).type === "text" &&
+        typeof (part as { text?: unknown }).text === "string"
+      );
     })
     .map((part) => part.text)
     .join("\n");
@@ -165,26 +170,39 @@ export default function (pi: ExtensionAPI): void {
       };
 
       let failure: unknown;
+      let cancelled = false;
       const attempt = async (signal?: AbortSignal) => {
         try {
           return await ask(signal);
         } catch (error) {
+          if (signal?.aborted) {
+            cancelled = true;
+            return undefined;
+          }
           failure = error;
           return undefined;
         }
       };
 
-      const response = ctx.hasUI
-        ? await ctx.ui.custom<Awaited<ReturnType<typeof attempt>>>(
-            (tui, theme, _keybindings, done) => {
-              const loader = new BorderedLoader(tui, theme, `btw · ${label}`);
-              loader.onAbort = () => done(undefined);
-              void attempt(loader.signal).then(done);
-              return loader;
-            },
-          )
-        : await attempt();
+      const response =
+        ctx.mode === "tui"
+          ? await ctx.ui.custom<Awaited<ReturnType<typeof attempt>>>(
+              (tui, theme, _keybindings, done) => {
+                const loader = new BorderedLoader(tui, theme, `btw · ${label}`);
+                loader.onAbort = () => {
+                  cancelled = true;
+                  done(undefined);
+                };
+                void attempt(loader.signal).then(done);
+                return loader;
+              },
+            )
+          : await attempt();
 
+      if (cancelled) {
+        ctx.ui.notify("/btw: cancelled", "info");
+        return;
+      }
       if (failure) {
         const detail = failure instanceof Error ? failure.message : String(failure);
         ctx.ui.notify(`/btw: ${detail}`, "error");
@@ -204,6 +222,13 @@ export default function (pi: ExtensionAPI): void {
         ctx.ui.notify("/btw: empty answer", "warning");
         return;
       }
+
+      pi.appendUsage?.({
+        kind: "btw",
+        provider: model.provider,
+        model: model.id,
+        usage: response.usage,
+      });
 
       pi.appendEntry<BtwData>(ENTRY_TYPE, {
         question,

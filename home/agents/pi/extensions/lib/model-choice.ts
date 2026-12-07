@@ -13,12 +13,18 @@ export type ModelResolution = { ok: true; model: string } | { ok: false; error: 
 export function availableModels(ctx: ExtensionContext): string[] {
   const scoped = ctx.scopedModels;
   const models = scoped.length > 0 ? scoped.map((s) => s.model) : ctx.modelRegistry.getAvailable();
-  return models.map((m) => `${m.provider}/${m.id}`).sort();
+  return [...new Set(models.map((m) => `${m.provider}/${m.id}`))].sort();
 }
 
 /** Resolve a name against the catalogue: exact, unique bare id, then unique substring. */
 export function resolveModel(available: string[], query: string): ModelResolution {
   const normalized = query.trim();
+  if (!normalized) {
+    return {
+      ok: false,
+      error: "Model name cannot be empty. Pick one from the available model list.",
+    };
+  }
   const exact = available.find((m) => m === normalized);
   if (exact) return { ok: true, model: exact };
 
@@ -52,11 +58,19 @@ export function resolveModel(available: string[], query: string): ModelResolutio
  * left out here — pass the full provider/id when unsure.
  */
 export function resolveModelToken(available: string[], token: string): string | undefined {
-  if (token.includes("/")) {
-    const resolved = resolveModel(available, token);
-    return resolved.ok ? resolved.model : undefined;
+  const normalized = token.trim();
+  if (!normalized) return undefined;
+  const lower = normalized.toLowerCase();
+  if (normalized.includes("/")) {
+    const exact = available.find((m) => m.toLowerCase() === lower);
+    if (exact) return exact;
+    // Also allow an unambiguous model id containing "/" (e.g. "anthropic/claude-..." under openrouter).
+    const byModelId = available.filter((m) => {
+      const slash = m.indexOf("/");
+      return slash > 0 && m.slice(slash + 1).toLowerCase() === lower;
+    });
+    return byModelId.length === 1 ? byModelId[0] : undefined;
   }
-  const lower = token.toLowerCase();
   const bare = available.filter((m) => m.split("/").pop()?.toLowerCase() === lower);
   return bare.length === 1 ? bare[0] : undefined;
 }

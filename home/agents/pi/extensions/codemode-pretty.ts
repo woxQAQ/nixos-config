@@ -1,17 +1,20 @@
 import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
 
-/** Add whitespace without rewriting numeric literals, duplicate keys, or string escapes. */
-function prettyJsonLine(line: string, theme: Theme): string {
-  const source = line.trim();
-  if (!source.startsWith("{") && !source.startsWith("[")) return line;
+const JSON_TOKEN = /"(?:[^"\\]|\\.)*"|[^\s{}\[\],:]+|[{}\[\],:]/g;
+
+/** Format and highlight valid JSON without rewriting numeric literals, duplicate keys, or escapes. */
+function prettyJson(input: string, theme: Theme): string | undefined {
+  const source = input.trim();
+  if (!source.startsWith("{") && !source.startsWith("[")) return undefined;
   try {
     JSON.parse(source);
   } catch {
     // Plain text and truncated JSON remain readable in their original form.
-    return line;
+    return undefined;
   }
 
-  const tokens = source.match(/"(?:[^"\\]|\\.)*"|[^\s{}\[\],:]+|[{}\[\],:]/g)!;
+  const tokens = source.match(JSON_TOKEN);
+  if (!tokens) return undefined;
   const parts: string[] = [];
   let depth = 0;
   const newline = () => parts.push(`\n${"  ".repeat(depth)}`);
@@ -21,7 +24,7 @@ function prettyJsonLine(line: string, theme: Theme): string {
     switch (token) {
       case "{":
       case "[":
-        parts.push(token);
+        parts.push(theme.fg("syntaxPunctuation", token));
         depth++;
         if (tokens[index + 1] !== "}" && tokens[index + 1] !== "]") newline();
         break;
@@ -29,33 +32,36 @@ function prettyJsonLine(line: string, theme: Theme): string {
       case "]":
         depth--;
         if (tokens[index - 1] !== "{" && tokens[index - 1] !== "[") newline();
-        parts.push(token);
+        parts.push(theme.fg("syntaxPunctuation", token));
         break;
       case ",":
-        parts.push(token);
+        parts.push(theme.fg("syntaxPunctuation", token));
         newline();
         break;
       case ":":
-        parts.push(": ");
+        parts.push(`${theme.fg("syntaxPunctuation", ":")} `);
         break;
       default:
-        parts.push(token);
+        if (token.startsWith('"')) {
+          const isKey = tokens[index + 1] === ":";
+          parts.push(theme.fg(isKey ? "syntaxVariable" : "syntaxString", token));
+        } else if (token === "true" || token === "false" || token === "null") {
+          parts.push(theme.fg("syntaxKeyword", token));
+        } else {
+          parts.push(theme.fg("syntaxNumber", token));
+        }
     }
   }
-  return parts
-    .join("")
-    .replace(/"(?:[^"\\]|\\.)*"|[^\s{}\[\],:]+|[{}\[\],:]/g, (token, offset, text) => {
-      if (token.startsWith('"')) {
-        const isKey = text
-          .slice(offset + token.length)
-          .trimStart()
-          .startsWith(":");
-        return theme.fg(isKey ? "syntaxVariable" : "syntaxString", token);
-      }
-      if (/^[{}\[\],:]$/.test(token)) return theme.fg("syntaxPunctuation", token);
-      if (/^(true|false|null)$/.test(token)) return theme.fg("syntaxKeyword", token);
-      return theme.fg("syntaxNumber", token);
-    });
+  return parts.join("");
+}
+
+function prettyJsonText(text: string, theme: Theme): string {
+  const whole = prettyJson(text, theme);
+  if (whole !== undefined) return whole;
+  return text
+    .split("\n")
+    .map((line) => prettyJson(line, theme) ?? line)
+    .join("\n");
 }
 
 export default function (pi: ExtensionAPI) {
@@ -70,15 +76,7 @@ export default function (pi: ExtensionAPI) {
         if (options.isPartial) return renderResult(result, options, theme, context);
         // Format a presentation-only copy; transcript and model-facing content stay intact.
         const content = result.content.map((block) =>
-          block.type === "text"
-            ? {
-                ...block,
-                text: block.text
-                  .split("\n")
-                  .map((line) => prettyJsonLine(line, theme))
-                  .join("\n"),
-              }
-            : block,
+          block.type === "text" ? { ...block, text: prettyJsonText(block.text, theme) } : block,
         );
         return renderResult({ ...result, content }, options, theme, context);
       },

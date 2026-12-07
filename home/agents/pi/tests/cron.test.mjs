@@ -1,6 +1,8 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
 import cronExtension from "../extensions/cron.ts";
+import { parseCronExpression } from "../extensions/lib/cron-expr.ts";
+import { resolveModel, resolveModelToken } from "../extensions/lib/model-choice.ts";
 import { SUBAGENT_SERVICE_CHANNEL } from "../extensions/lib/subagent-bus.ts";
 
 /**
@@ -12,6 +14,7 @@ function open() {
   const tools = new Map();
   const commands = new Map();
   const listeners = new Map();
+  const sentMessages = [];
   const notifications = [];
   const spawned = [];
 
@@ -29,7 +32,10 @@ function open() {
     on,
     registerCommand: (name, options) => commands.set(name, options),
     registerTool: (tool) => tools.set(tool.name, tool),
-    sendMessage: (message) => notifications.push(message.content),
+    sendMessage: (message) => {
+      sentMessages.push(message.content);
+      notifications.push(message.content);
+    },
   };
 
   cronExtension(pi);
@@ -58,10 +64,16 @@ function open() {
 
   return {
     spawned,
+    sentMessages,
     notifications,
     run: async (name, params) => {
       const result = await tools.get(name).execute("call", params, undefined, undefined, ctx);
-      return { text: result.content[0].text, details: result.details };
+      let isError = false;
+      for (const handler of listeners.get("tool_result") ?? []) {
+        const hook = handler({ toolName: name, details: result.details });
+        if (hook?.isError) isError = true;
+      }
+      return { text: result.content[0].text, details: result.details, isError };
     },
     command: (args) => commands.get("cron").handler(args, ctx),
   };
@@ -165,4 +177,82 @@ test("the command path reports both schedules it understands when given neither"
 
   assert.equal(cron.spawned.length, 0);
   assert.match(cron.notifications.at(-1), /Unrecognised schedule/);
+});
+
+test("command prompts starting with three-letter words or model names are not misread as six-field cron", async () => {
+  const cron = open();
+  await cron.command("0 9 * * * run tests");
+  await cron.command("0 9 * * * fix build");
+  await cron.command("0 9 * * * gpt-5 check status");
+
+  const listed = await cron.run("cron_list", {});
+  assert.equal(listed.details.jobs.length, 3);
+  assert.deepEqual(
+    listed.details.jobs.map((j) => j.prompt),
+    ["run tests", "fix build", "gpt-5 check status"],
+  );
+});
+
+test("ambiguous six-field cron hint preserves the five-field expression in its cron: suggestion", async () => {
+  const cron = open();
+  await cron.command("0 9 * * * sun check status");
+
+  const listed = await cron.run("cron_list", {});
+  assert.equal(listed.details.jobs.length, 0);
+  assert.match(cron.notifications.at(-1), /"cron:0 9 \* \* \*"/);
+});
+
+test("cron_update validates atomically, preserves the job on unfireable schedule, and marks isError", async () => {
+  const cron = open();
+  const created = await cron.run("cron_create", { prompt: "original", schedule: "@daily" });
+  const id = created.details.jobId;
+
+  const badSchedule = await cron.run("cron_update", { id, schedule: "0 0 30 2 *" });
+  assert.equal(badSchedule.isError, true);
+  assert.equal(badSchedule.details.isError, true);
+
+  const badModel = await cron.run("cron_update", {
+    id,
+    prompt: "mutated",
+    schedule: "@hourly",
+    model: "does-not-exist",
+  });
+  assert.equal(badModel.isError, true);
+
+  const listed = await cron.run("cron_list", {});
+  assert.equal(listed.details.jobs.length, 1);
+  assert.equal(listed.details.jobs[0].prompt, "original");
+  assert.equal(listed.details.jobs[0].schedule, "@daily");
+});
+
+test("unfireable /cron command does not trigger an LLM turn", async () => {
+  const cron = open();
+  await cron.command("0 0 30 2 * never");
+
+  assert.equal(cron.sentMessages.length, 0);
+  assert.match(cron.notifications.at(-1), /never fires/);
+});
+
+test("cron-expr rejects extra hyphens, avoids Sunday leakage on steps, and marks */n restricted", () => {
+  assert.equal(parseCronExpression("0 0 * * 1-2-3").ok, false);
+
+  const stepped = parseCronExpression("0 0 * * 1/2");
+  assert.equal(stepped.ok, true);
+  assert.deepEqual([...stepped.spec.daysOfWeek].sort(), [1, 3, 5]);
+
+  const domStep = parseCronExpression("0 0 */2 * MON");
+  assert.equal(domStep.ok, true);
+  assert.equal(domStep.spec.dayOfMonthRestricted, true);
+  assert.equal(domStep.spec.dayOfWeekRestricted, true);
+});
+
+test("model-choice rejects empty queries and does not substring-match slash tokens in commands", () => {
+  assert.equal(resolveModel(["test/model"], "   ").ok, false);
+  assert.equal(resolveModelToken(["test/model"], "test/"), undefined);
+  assert.equal(resolveModelToken(["test/model"], "t/m"), undefined);
+  assert.equal(resolveModelToken(["test/model"], "test/model"), "test/model");
+  assert.equal(
+    resolveModelToken(["openrouter/anthropic/claude-sonnet-4-5"], "anthropic/claude-sonnet-4-5"),
+    "openrouter/anthropic/claude-sonnet-4-5",
+  );
 });

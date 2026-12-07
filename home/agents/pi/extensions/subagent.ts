@@ -182,9 +182,19 @@ function finalOutput(messages: Message[]): string {
 
 function truncate(text: string): string {
   if (Buffer.byteLength(text, "utf8") <= OUTPUT_CAP_BYTES) return text;
-  let cut = text.slice(0, OUTPUT_CAP_BYTES);
-  while (Buffer.byteLength(cut, "utf8") > OUTPUT_CAP_BYTES) cut = cut.slice(0, -1);
-  return `${cut}\n\n[truncated; full output lives in tool details]`;
+  let low = 0;
+  let high = Math.min(text.length, OUTPUT_CAP_BYTES);
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (Buffer.byteLength(text.slice(0, mid), "utf8") <= OUTPUT_CAP_BYTES) low = mid;
+    else high = mid - 1;
+  }
+  // Avoid splitting a UTF-16 surrogate pair at the truncation boundary.
+  if (low > 0) {
+    const code = text.charCodeAt(low - 1);
+    if (code >= 0xd800 && code <= 0xdbff) low--;
+  }
+  return `${text.slice(0, low)}\n\n[truncated; full output lives in tool details]`;
 }
 
 function statusIcon(status: Status): string {
@@ -427,6 +437,15 @@ export default function (pi: ExtensionAPI) {
         record.usage.cacheRead += message.usage.cacheRead;
         record.usage.cacheWrite += message.usage.cacheWrite;
         record.usage.cost += message.usage.cost.total;
+        if (lastCtx) {
+          pi.appendUsage?.({
+            kind: "subagent",
+            provider: message.provider,
+            model: message.model,
+            usage: message.usage,
+            note: `${record.id}#${record.attempt}`,
+          });
+        }
         if (!handle.stopStatus) {
           record.error =
             message.stopReason === "error" ? (message.errorMessage ?? "model error") : undefined;
@@ -583,6 +602,7 @@ export default function (pi: ExtensionAPI) {
       },
       "reserve",
     );
+    notifyOnFinish.delete(id);
     if (handle.controller) stopHandle(handle, "destroyed");
     registry.delete(id);
     refreshUi();
@@ -862,7 +882,11 @@ export default function (pi: ExtensionAPI) {
       // Destroy removes the ID immediately. An existing waiter still owns a
       // reference to its attempt and can observe its actual terminal status.
       const local = new Map(snapshot.found.filter((h) => h.done).map((h) => [h.record.id, h]));
-      const deadline = performance.now() + (params.timeout_ms ?? DEFAULT_WAIT_TIMEOUT_MS);
+      const rawTimeout = params.timeout_ms ?? DEFAULT_WAIT_TIMEOUT_MS;
+      const timeoutMs = Number.isFinite(rawTimeout)
+        ? Math.max(0, rawTimeout)
+        : DEFAULT_WAIT_TIMEOUT_MS;
+      const deadline = performance.now() + timeoutMs;
       while (!signal?.aborted) {
         const remaining = deadline - performance.now();
         const pending = snapshot.found.filter((h) => statusOf(h) === "running").length;

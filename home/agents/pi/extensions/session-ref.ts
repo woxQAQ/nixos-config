@@ -26,16 +26,16 @@ const ID_PREFIX_LENGTH = 8;
 const CACHE_TTL_MS = 10_000;
 
 const ESCAPE_SENTINEL = "\u0000PCT\u0000";
-const TOKEN_PATTERN = /%([0-9a-fA-F-]{4,36})/g;
+const TOKEN_PATTERN = /(?<=^|\s)%([0-9a-fA-F][0-9a-fA-F-]{3,35})(?![0-9A-Za-z_/-])/g;
 
-function sessionIndex(cwd: string, id: string) {
+function sessionIndex(cwd: string, id: string, sessionDir?: string) {
   const controller = new AbortController();
   const { signal } = controller;
   let cache: { time: number; list: Promise<SessionInfo[]> } | undefined;
 
   function list(force = false) {
     if (!force && cache && Date.now() - cache.time < CACHE_TTL_MS) return cache.list;
-    const request = SessionManager.list(cwd, undefined, undefined, signal).catch((error) => {
+    const request = SessionManager.list(cwd, sessionDir, undefined, signal).catch((error) => {
       if (signal.aborted) return [];
       if (cache?.list === request) cache = undefined;
       throw error;
@@ -103,7 +103,12 @@ export default function (pi: ExtensionAPI): void {
   });
 
   pi.on("session_start", (_event, ctx) => {
-    const index = sessionIndex(ctx.cwd, ctx.sessionManager.getSessionId());
+    active?.close();
+    const index = sessionIndex(
+      ctx.cwd,
+      ctx.sessionManager.getSessionId(),
+      ctx.sessionManager.getSessionDir?.(),
+    );
     active = index;
     if (ctx.mode !== "tui") return;
 
@@ -111,7 +116,7 @@ export default function (pi: ExtensionAPI): void {
       return {
         // The editor only opens autocomplete for default triggers (@, #)
         // plus characters declared here; without this % never fires.
-        triggerCharacters: ["%"],
+        triggerCharacters: [...new Set([...(current.triggerCharacters ?? []), "%"])],
 
         async getSuggestions(
           lines,
@@ -126,7 +131,12 @@ export default function (pi: ExtensionAPI): void {
             return current.getSuggestions(lines, cursorLine, cursorCol, options);
           }
 
-          const sessions = (await index.list()).filter((s) => s.id !== index.id);
+          let sessions: SessionInfo[];
+          try {
+            sessions = (await index.list()).filter((s) => s.id !== index.id);
+          } catch {
+            return null;
+          }
           if (index.signal.aborted || options.signal.aborted) return null;
           const items = filterSessions(sessions, token);
           if (items.length === 0) {
@@ -149,7 +159,7 @@ export default function (pi: ExtensionAPI): void {
 
   pi.on("input", async (event, ctx) => {
     const index = active;
-    if (!index || !event.text.includes("%")) {
+    if (!index || event.source === "extension" || !event.text.includes("%")) {
       return { action: "continue" };
     }
 
@@ -164,13 +174,24 @@ export default function (pi: ExtensionAPI): void {
         : { action: "continue" };
     }
 
-    const sessions = await index.list(true);
+    let sessions: SessionInfo[];
+    try {
+      sessions = await index.list(true);
+    } catch (error) {
+      if (index.signal.aborted) return { action: "continue" };
+      const detail = error instanceof Error ? error.message : String(error);
+      ctx.ui.notify(`session-ref: failed to list sessions (${detail})`, "warning");
+      return { action: "continue" };
+    }
     if (index.signal.aborted) return { action: "continue" };
     const unresolved: string[] = [];
     const references = new Map<string, string>();
 
     for (const token of tokens) {
-      const matches = sessions.filter((s) => s.id !== index.id && s.id.startsWith(token));
+      const lower = token.toLowerCase();
+      const matches = sessions.filter(
+        (s) => s.id !== index.id && s.id.toLowerCase().startsWith(lower),
+      );
       if (matches.length === 0) {
         unresolved.push(`%${token}`);
         continue;
