@@ -121,7 +121,13 @@ in
             t3code-unwrapped =
               (pkgs.t3code-material-icons.patchT3Code agents.t3code.unwrapped).overrideAttrs
                 (old: {
-                  patches = (old.patches or [ ]) ++ [ ./t3code-markdown-table.patch ];
+                  patches = (old.patches or [ ]) ++ [
+                    ./t3code-markdown-table.patch
+                    ./t3code-nushell-highlight/t3code.patch
+                  ];
+                  preBuild = (old.preBuild or "") + ''
+                    node ${./t3code-nushell-highlight/patch-highlights.mjs} --lexer ${./t3code-nushell-highlight/nushell.js}
+                  '';
                 });
             providerPackages = map (name: agents.${name}) providerNames;
           };

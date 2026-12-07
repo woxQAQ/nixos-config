@@ -1,0 +1,63 @@
+diff --git a/apps/web/src/components/chat/MarkdownCodeBlock.tsx b/apps/web/src/components/chat/MarkdownCodeBlock.tsx
+--- a/apps/web/src/components/chat/MarkdownCodeBlock.tsx
++++ b/apps/web/src/components/chat/MarkdownCodeBlock.tsx
+@@ -174,7 +174,7 @@ function CodeBlockFrame({
+   const canRun =
+     onRunShellCommand !== undefined &&
+     !isStreaming &&
+-    /^(?:sh|bash|zsh|fish|shell|powershell|pwsh)$/.test(language) &&
++    /^(?:sh|bash|zsh|fish|nu|nushell|shell|powershell|pwsh)$/.test(language) &&
+     code.endsWith("\n") &&
+     command.length > 0 &&
+     !command.endsWith("\\") &&
+diff --git a/apps/web/src/composer-code-languages.ts b/apps/web/src/composer-code-languages.ts
+--- a/apps/web/src/composer-code-languages.ts
++++ b/apps/web/src/composer-code-languages.ts
+@@ -26,6 +26,7 @@ export const CODE_BLOCK_LANGUAGES = [
+   { id: "kotlin", label: "Kotlin" },
+   { id: "lua", label: "Lua" },
+   { id: "markdown", label: "Markdown" },
++  { id: "nushell", label: "Nushell" },
+   { id: "php", label: "PHP" },
+   { id: "powershell", label: "PowerShell" },
+   { id: "python", label: "Python" },
+@@ -58,6 +59,8 @@ const LANGUAGE_ALIASES: Record<string, string> = {
+   "c++": "cpp",
+   js: "javascript",
+   md: "markdown",
++  nu: "nushell",
++  nuon: "nushell",
+   plaintext: "",
+   py: "python",
+   rb: "ruby",
+diff --git a/apps/web/src/lib/syntaxHighlighting.ts b/apps/web/src/lib/syntaxHighlighting.ts
+--- a/apps/web/src/lib/syntaxHighlighting.ts
++++ b/apps/web/src/lib/syntaxHighlighting.ts
+@@ -11,6 +11,7 @@ import { DIFF_THEME_NAMES } from "./diffRendering";
+ 
+ // Highlights has no lexer for these dialects, so they use their base language's.
+ setCustomExtension("luau", "lua");
++setCustomExtension("nuon", "nushell");
+ setCustomExtension("xsl", "xml");
+ setCustomExtension("xslt", "xml");
+ 
+diff --git a/packages/client-runtime/src/work-log/embeddedScripts.ts b/packages/client-runtime/src/work-log/embeddedScripts.ts
+--- a/packages/client-runtime/src/work-log/embeddedScripts.ts
++++ b/packages/client-runtime/src/work-log/embeddedScripts.ts
+@@ -93,6 +93,7 @@ const INTERPRETERS: Record<string, Interpreter> = {
+   ash: SHELL,
+   ksh: SHELL,
+   fish: { language: "fish", inline: flagIn("-c", "--command"), stdin: "without-script-file" },
++  nu: { language: "nushell", inline: flagIn("-c", "--commands"), stdin: "without-script-file" },
+   node: {
+     language: "javascript",
+     inline: flagIn("-e", "--eval", "-p", "--print"),
+@@ -178,6 +179,8 @@ const DELIMITER_LANGUAGES: Record<string, string> = {
+   sh: "shellscript",
+   bash: "shellscript",
+   shell: "shellscript",
++  nu: "nushell",
++  nushell: "nushell",
+   rb: "ruby",
+   ruby: "ruby",
+   html: "html",
