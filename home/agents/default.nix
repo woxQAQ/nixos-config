@@ -118,7 +118,11 @@ in
         agents.antigravity-hub
         (agents.t3code-desktop.override {
           t3code = agents.t3code.override {
-            t3code-unwrapped = pkgs.t3code-material-icons.patchT3Code agents.t3code.unwrapped;
+            t3code-unwrapped =
+              (pkgs.t3code-material-icons.patchT3Code agents.t3code.unwrapped).overrideAttrs
+                (old: {
+                  patches = (old.patches or [ ]) ++ [ ./t3code-markdown-table.patch ];
+                });
             providerPackages = map (name: agents.${name}) providerNames;
           };
         })

@@ -1,0 +1,131 @@
+diff --git a/apps/web/src/components/chat/MarkdownExternalLink.tsx b/apps/web/src/components/chat/MarkdownExternalLink.tsx
+--- a/apps/web/src/components/chat/MarkdownExternalLink.tsx
++++ b/apps/web/src/components/chat/MarkdownExternalLink.tsx
+@@ -1,6 +1,6 @@
+ import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
+ import { GlobeIcon } from "lucide-react";
+-import { Children, memo, useState, type ReactNode } from "react";
++import { Children, isValidElement, memo, useState, type ReactNode } from "react";
+ 
+ import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+ 
+@@ -53,10 +53,21 @@ function leadingExternalLinkTextLength(text: string): number {
+   return Array.from(text.slice(0, 2))[0]?.length ?? 0;
+ }
+ 
++const BREAKABLE_EXTERNAL_LINK_WORD_MAX_LENGTH = 32;
++
++function extractExternalLinkText(node: ReactNode): string {
++  if (typeof node === "string" || typeof node === "number") return String(node);
++  if (Array.isArray(node)) return node.map(extractExternalLinkText).join("");
++  if (isValidElement<{ children?: ReactNode }>(node)) {
++    return extractExternalLinkText(node.props.children);
++  }
++  return "";
++}
++
+ // Keep short labels such as PR numbers intact in narrow table columns.
+ function breakableExternalLinkText(text: string): ReactNode[] {
+   return Array.from(text.matchAll(/\s+|\S+/g), ({ 0: word, index: start }) =>
+-    word.length <= 16 ? (
++    word.length <= BREAKABLE_EXTERNAL_LINK_WORD_MAX_LENGTH ? (
+       word
+     ) : (
+       <span key={start} className="[overflow-wrap:anywhere]">
+@@ -105,9 +116,26 @@ export function MarkdownExternalLinkContent({
+     );
+   }
+ 
++  const firstChildText = extractExternalLinkText(firstChild).trim();
++  const hasLongUnbreakableToken = firstChildText
++    .split(/\s+/)
++    .some((word) => word.length > BREAKABLE_EXTERNAL_LINK_WORD_MAX_LENGTH);
++  const keepCompactFormattedLink =
++    firstChildText.length > 0 &&
++    firstChildText.length <= BREAKABLE_EXTERNAL_LINK_WORD_MAX_LENGTH &&
++    !/\s/.test(firstChildText);
++
+   return (
+     <>
+-      <span className="[overflow-wrap:anywhere]">
++      <span
++        className={
++          hasLongUnbreakableToken
++            ? "[overflow-wrap:anywhere]"
++            : keepCompactFormattedLink
++              ? "whitespace-nowrap"
++              : undefined
++        }
++      >
+         <MarkdownLinkFavicon host={host} />
+         {firstChild}
+       </span>
+diff --git a/apps/web/src/components/chat/MarkdownTable.tsx b/apps/web/src/components/chat/MarkdownTable.tsx
+--- a/apps/web/src/components/chat/MarkdownTable.tsx
++++ b/apps/web/src/components/chat/MarkdownTable.tsx
+@@ -45,7 +45,13 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
+ 
+   return (
+     <div ref={containerRef} className="chat-markdown-table-container">
+-      <ScrollArea radius="none" chainVerticalScroll scrollFade className="w-full max-w-full">
++      <ScrollArea
++        radius="none"
++        chainVerticalScroll
++        scrollFade
++        viewportTabIndex={-1}
++        className="w-full max-w-full"
++      >
+         <table {...props}>{children}</table>
+       </ScrollArea>
+       {/* Stays within the row's px-1: the chat lane clips sideways overflow. */}
+diff --git a/apps/web/src/index.css b/apps/web/src/index.css
+--- a/apps/web/src/index.css
++++ b/apps/web/src/index.css
+@@ -2312,6 +2312,14 @@
+   font-size: 0.875rem;
+ }
+ 
++/* Size scrollable markdown tables to their content (capped per cell) so wide
++   multi-column and CJK tables scroll horizontally instead of crushing columns
++   into single-character strips. */
++.chat-markdown .chat-markdown-table-container table {
++  width: max-content;
++  min-width: 100%;
++}
++
+ /* Top-aligned so wrapped rows share a first line, and the outer columns sit
+    flush with the surrounding prose. */
+ .chat-markdown th,
+@@ -2334,15 +2342,16 @@
+   border-bottom: 1px solid color-mix(in srgb, var(--contrast-border) 60%, transparent);
+   padding-block: 0.55rem;
+   font-weight: 600;
++  word-break: keep-all;
+ }
+ 
+ .chat-markdown tbody td {
+   border-bottom: 1px solid color-mix(in srgb, var(--contrast-border) 60%, transparent);
+ }
+ 
+-/* Caps a long path, URL, or chip at 24rem; text past the cap wraps. */
++/* Caps a long path, URL, or prose cell at 20rem; text past the cap wraps. */
+ .chat-markdown :is(th, td) {
+-  max-width: 24rem;
++  max-width: 20rem;
+   overflow-wrap: break-word;
+ }
+ 
+@@ -2360,6 +2369,13 @@
+   max-width: none;
+ }
+ 
++/* Avoid a heavy focus ring over clipped text when clicking/scrolling tables. */
++.chat-markdown
++  .chat-markdown-table-container
++  [data-slot="scroll-area-viewport"]:focus-visible {
++  box-shadow: none;
++}
++
+ /* Keep overflow discoverable when the edge fade falls between columns. */
+ .chat-markdown
+   .chat-markdown-table-container
