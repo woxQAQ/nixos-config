@@ -1,11 +1,15 @@
 #!/usr/bin/env nu
-use ../../scripts/lib/pkg-updates.nu [github-pins npm-release]
 
-const package_file = path self default.nix
-
+# Obelisk's version and skill are maintained by the obelisk flake input.
 def main [] {
     [
-        (npm-release $package_file '@obelisk-apps/cli')
-        ...(github-pins $package_file)
+        {
+            source: 'flake/obelisk'
+            current: ''
+            latest: ''
+            status: 'skipped'
+            url: ''
+            error: ''
+        }
     ] | to json
 }

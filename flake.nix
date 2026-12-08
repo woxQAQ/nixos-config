@@ -93,9 +93,19 @@
       flake = false;
     };
 
+    obelisk = {
+      url = "github:tommy0103/obelisk";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     secrets = {
       url = "git+ssh://git@github.com/woxQAQ/nix-secrets.git?shallow=1";
       flake = false;
+    };
+
+    t3code = {
+      url = "github:woxQAQ/t3code";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     tuios = {

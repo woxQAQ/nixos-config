@@ -78,6 +78,7 @@ in
     };
     inter-noto-sans-sc = prev.callPackage ../pkg/inter-noto-sans-sc { };
     ioskeley-chillround = prev.callPackage ../pkg/ioskeley-chillround { };
+    jscpd = prev.callPackage ../pkg/jscpd { };
     # Vendored from nixpkgs: upstream package is unmaintained and stuck at 5.x.
     maa-assistant-arknights = prev.callPackage ../pkg/maa-assistant-arknights { };
     # Vendored from nixpkgs: stuck at 0.5.x; link the vendored core instead of
@@ -90,12 +91,18 @@ in
     magpie = prev.callPackage ../pkg/magpie { };
     maka = prev.callPackage ../pkg/maka { };
     neuve = prev.callPackage ../pkg/neuve { };
-    obelisk-cli = prev.callPackage ../pkg/obelisk-cli { };
+    obelisk-cli = prev.callPackage ../pkg/obelisk-cli {
+      obelisk-cli = inputs.obelisk.packages.${prev.stdenv.hostPlatform.system}.cli;
+    };
     otelcol = prev.callPackage ../pkg/otelcol { };
     removemacai = prev.callPackage ../pkg/removemacai { };
     yozai-font = prev.callPackage ../pkg/yozai-font { };
     resource-han-rounded = prev.callPackage ../pkg/resource-han-rounded { };
-    t3code-material-icons = prev.callPackage ../pkg/t3code-material-icons { };
+    inherit (inputs.t3code.packages.${prev.stdenv.hostPlatform.system})
+      t3code
+      t3code-desktop
+      t3code-unwrapped
+      ;
     zed-editor-bin = prev.callPackage ../pkg/zed-editor-bin { };
   };
 }

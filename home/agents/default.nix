@@ -116,20 +116,8 @@ in
         pkgs.delta-bin
         pkgs.maka
         agents.antigravity-hub
-        (agents.t3code-desktop.override {
-          t3code = agents.t3code.override {
-            t3code-unwrapped =
-              (pkgs.t3code-material-icons.patchT3Code agents.t3code.unwrapped).overrideAttrs
-                (old: {
-                  patches = (old.patches or [ ]) ++ [
-                    ./t3code-markdown-table.patch
-                    ./t3code-markdown-navigation.patch
-                    ./t3code-nushell-highlight/t3code.patch
-                  ];
-                  preBuild = (old.preBuild or "") + ''
-                    node ${./t3code-nushell-highlight/patch-highlights.mjs} --lexer ${./t3code-nushell-highlight/nushell.js}
-                  '';
-                });
+        (pkgs.t3code-desktop.override {
+          t3code = pkgs.t3code.override {
             providerPackages = map (name: agents.${name}) providerNames;
           };
         })

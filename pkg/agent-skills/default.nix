@@ -34,6 +34,13 @@ let
     hash = "sha256-czQV2LzhVddiT6kz0Wf3z+hHqGBgl4Zh/qw6hN3qEQw=";
   };
 
+  jscpd = fetchFromGitHub {
+    owner = "kucherenko";
+    repo = "jscpd";
+    rev = "40b7c439dc3d00e10a3e1d38dc2bd0079b1b64bd";
+    hash = "sha256-rXl7wTl63WiM/HjjpqRqpU3vMxZO99l9xwTKz/bdWMY=";
+  };
+
   killAiSlop = fetchFromGitHub {
     owner = "yetone";
     repo = "kill-ai-slop";
@@ -71,6 +78,7 @@ stdenvNoCC.mkDerivation {
       ast-grep=${astGrep}/ast-grep/skills \
       i-have-adhd=${iHaveAdhd}/skills \
       improve=${improve}/skills \
+      jscpd=${jscpd}/skills \
       kill-ai-slop=${killAiSlop}/skill \
       mattpocock=${mattPocockSkills}/skills \
       pstack=${pstack}/skills ${

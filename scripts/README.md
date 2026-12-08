@@ -7,7 +7,7 @@
 nu scripts/check-pkg-updates.nu
 
 # 仅检查指定包。
-nu scripts/check-pkg-updates.nu agent-skills obelisk-cli
+nu scripts/check-pkg-updates.nu agent-skills magpie
 
 # 完整 JSON 输出，便于继续处理。
 nu scripts/check-pkg-updates.nu --json --jobs 2
@@ -27,9 +27,9 @@ nu pkg/agent-skills/check-update.nu
 - GitHub release：查询 GitHub 指定的最新稳定 release，移除 tag 开头的 `v` 后比较。
 - ChillRoundF：遍历所有 release 分页，排除草稿和预发布，只从 `ChillRoundF_v*.zip` 附件提取全圆体版本。半圆体 `ChillRoundM` 使用独立版本序列，不参与比较。
 - GitHub commit：比较本地固定的 rev 与远端默认分支 HEAD。`agent-skills` 自动读取每个字面量 `fetchFromGitHub` 块，逐来源报告；`v2dat` 使用同一策略。
-- npm：查询 `latest` dist-tag。`obelisk-cli` 使用其实际下载来源 npm。
+- npm：查询 `latest` dist-tag。
 - Noto Sans：遍历 GitHub tags 的所有分页，只比较 `Sans` 系列，以自然顺序选择最新 tag。`inter-noto-sans-sc` 自身的 `1.0` 是本地组合包版本，因此检查外部 Noto 来源；Inter 由 nixpkgs 管理，随 flake input 更新。
-- 依赖管理版本：`dbeaver-bin` 包装 nixpkgs 的 DBeaver；`ioskeley-chillround` 组合 nixpkgs 的 Ioskeley 与本仓库的 `chillroundf`。两者没有独立上游 pin，检查脚本返回 `skipped`；更新对应 flake input 或 `chillroundf` 即可。`skipped` 不检查这些依赖是否为最新版本。
+- 依赖管理版本：`dbeaver-bin` 包装 nixpkgs 的 DBeaver；`ioskeley-chillround` 组合 nixpkgs 的 Ioskeley 与本仓库的 `chillroundf`；`obelisk-cli` 包装 `obelisk` flake input 的 CLI。它们没有独立上游 pin，检查脚本返回 `skipped`；更新对应 flake input 或 `chillroundf` 即可。`skipped` 不检查这些依赖是否为最新版本。
 
 结果包含 `package`、`source`、`current`、`latest`、`status`、`url`、`error`。单包脚本没有 `package` 列，该列由统一入口添加。
 
@@ -65,7 +65,7 @@ nu scripts/update-pkgs.nu agent-skills magpie
 nu scripts/update-pkgs.nu --all --dry-run
 
 # 更新指定包的全部候选项，跳过交互选择。
-nu scripts/update-pkgs.nu obelisk-cli --all
+nu scripts/update-pkgs.nu magpie --all
 ```
 
 检查阶段沿用 `--jobs` 并发设置，实际更新按包串行执行。普通包先下载并计算所有 hash，准备完整文本，检查 Nix 语法，并确认原文件未在准备期间被修改，最后写回 `default.nix`。同一个包的多个技能来源一起准备、一起写回；某个下载失败不会留下半套版本与 hash。版本或 hash 文本不能唯一定位时会报错。

@@ -10,7 +10,7 @@ on:
       source:
         description: Source package to build
         type: choice
-        options: [all, helix, hidpipe, maa]
+        options: [all, helix, hidpipe, maa, t3code]
         default: all
       revision:
         description: Full source commit SHA (empty uses flake.lock)
@@ -94,13 +94,13 @@ jobs:
           SOURCE_REVISION: ${{ inputs.revision }}
         run: |
           case "$CACHE_SOURCE" in
-            all|helix|hidpipe|maa) ;;
+            all|helix|hidpipe|maa|t3code) ;;
             *) echo "::error::Unsupported cache source: $CACHE_SOURCE"; exit 1 ;;
           esac
           nix_flags=(--no-update-lock-file)
           if [[ -n "$SOURCE_REVISION" ]]; then
             if [[ "$CACHE_SOURCE" == all || "$CACHE_SOURCE" == maa || ! "$SOURCE_REVISION" =~ ^[0-9a-f]{40}$ ]]; then
-              echo "::error::A source revision must be a full commit SHA for helix or hidpipe."
+              echo "::error::A source revision must be a full commit SHA for helix, hidpipe, or t3code."
               exit 1
             fi
             # Keep the host's dependency graph and overrides, replacing only the source revision.
@@ -113,7 +113,7 @@ jobs:
           targets=()
           while IFS= read -r package; do
             case "$CACHE_SOURCE:$package" in
-              all:*|helix:helix|hidpipe:hidpipe|hidpipe:hidpipe-openlogi|maa:maa-cli|maa:maa-assistant-arknights)
+              all:*|helix:helix|hidpipe:hidpipe|hidpipe:hidpipe-openlogi|maa:maa-cli|maa:maa-assistant-arknights|t3code:t3code-desktop)
                 targets+=(".#packages.${NIX_SYSTEM}.${package}") ;;
             esac
           done <<< "$package_names"

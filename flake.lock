@@ -763,6 +763,26 @@
         "type": "github"
       }
     },
+    "obelisk": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796734322,
+        "narHash": "sha256-RFNOT+HE98uiZuYxIInDghFuFc43Kk/Uv9D0ADOCuVI=",
+        "owner": "tommy0103",
+        "repo": "obelisk",
+        "rev": "f455d530262bdc167803cbfbf71c27e9afe5fa27",
+        "type": "github"
+      },
+      "original": {
+        "owner": "tommy0103",
+        "repo": "obelisk",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "agenix": "agenix",
@@ -784,7 +804,9 @@
         "nixvim": "nixvim",
         "noctalia": "noctalia",
         "nu_scripts": "nu_scripts",
+        "obelisk": "obelisk",
         "secrets": "secrets",
+        "t3code": "t3code",
         "tuios": "tuios",
         "woxVim": "woxVim"
       }
@@ -885,6 +907,26 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "t3code": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796733168,
+        "narHash": "sha256-/iuzp0kso/xD+VUvxe3NSRavv+Vc4FPlb7EAF5b13sM=",
+        "owner": "woxQAQ",
+        "repo": "t3code",
+        "rev": "c56b2220ae9989b995bd2360b4e9bce8015002c3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "woxQAQ",
+        "repo": "t3code",
         "type": "github"
       }
     },

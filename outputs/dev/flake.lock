@@ -862,6 +862,7 @@
         "noctalia": "noctalia",
         "nu_scripts": "nu_scripts",
         "secrets": "secrets",
+        "t3code": "t3code",
         "tuios": "tuios",
         "woxVim": "woxVim"
       },
@@ -972,6 +973,27 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "t3code": {
+      "inputs": {
+        "nixpkgs": [
+          "root",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796733168,
+        "narHash": "sha256-/iuzp0kso/xD+VUvxe3NSRavv+Vc4FPlb7EAF5b13sM=",
+        "owner": "woxQAQ",
+        "repo": "t3code",
+        "rev": "c56b2220ae9989b995bd2360b4e9bce8015002c3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "woxQAQ",
+        "repo": "t3code",
         "type": "github"
       }
     },

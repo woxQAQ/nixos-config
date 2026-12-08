@@ -18,6 +18,7 @@ let
     ];
     i-have-adhd = [ "i-have-adhd" ];
     improve = [ "improve" ];
+    jscpd = [ "dry-refactoring" ];
     kill-ai-slop = [ "kill-ai-slop" ];
     mattpocock = [
       "grill-me"
@@ -53,7 +54,7 @@ let
       # The skill ships with the CLI it documents.
       {
         name = "obelisk";
-        path = "${pkgs.obelisk-cli}/share/skills/obelisk";
+        path = "${pkgs.obelisk-cli}/share/skills/obelisk/obelisk";
       }
     ];
   skillNames = map (skill: skill.name) selectedSkills;
@@ -78,6 +79,7 @@ in
   home = {
     packages = with pkgs; [
       ast-grep
+      jscpd
       obelisk-cli
     ];
     file = builtins.listToAttrs (
