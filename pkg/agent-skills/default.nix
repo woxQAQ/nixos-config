@@ -9,8 +9,8 @@ let
   anthropicSkills = fetchFromGitHub {
     owner = "anthropics";
     repo = "skills";
-    rev = "e4bb5d960d87126ff3b3a8af1a104b7db67560ba";
-    hash = "sha256-Gr9LatjawHHK9uKpoclWoiDHZ0NTpP3/4Pmeatl8p/Q=";
+    rev = "c82f95bc9d46711013adb11f692bcd915f559ce0";
+    hash = "sha256-nRGOpLtU+chTbXIm5j9nKTLWFhGz4I16NF3f0GAZibU=";
   };
 
   astGrep = fetchFromGitHub {
@@ -23,8 +23,8 @@ let
   iHaveAdhd = fetchFromGitHub {
     owner = "ayghri";
     repo = "i-have-adhd";
-    rev = "1ecea1993b7fce257ffbd686c070948b5e07eda6";
-    hash = "sha256-GTqrnZxQvzo/ogAuUrffkOaMK1BYm/4rAZsnfmDt7DU=";
+    rev = "e32d02007cdb317887b52327ea66da0cc9c7a319";
+    hash = "sha256-khU2HZcuh6zT1n8dUPbbLC1RtB+Yajmngq3/eOd0Cn4=";
   };
 
   improve = fetchFromGitHub {
@@ -37,8 +37,8 @@ let
   jscpd = fetchFromGitHub {
     owner = "kucherenko";
     repo = "jscpd";
-    rev = "40b7c439dc3d00e10a3e1d38dc2bd0079b1b64bd";
-    hash = "sha256-rXl7wTl63WiM/HjjpqRqpU3vMxZO99l9xwTKz/bdWMY=";
+    rev = "69314f454b2e129ca36a0bfc99e8605bbc2dc93b";
+    hash = "sha256-j643Jhnwz+9rryQTq+Rf/3yFECvJg2hzrNiU6mbV88o=";
   };
 
   killAiSlop = fetchFromGitHub {
@@ -51,15 +51,15 @@ let
   mattPocockSkills = fetchFromGitHub {
     owner = "mattpocock";
     repo = "skills";
-    rev = "abeeaf95660ba9e8b7c753eb38f441ca707a8823";
-    hash = "sha256-fc5+qmchp1IQ/rQP1olWKC1eC4VdYhaB7YYzC3+JBe0=";
+    rev = "1fffdf0c54d934d4cde43044cdf7477ec5284dfd";
+    hash = "sha256-vgoOSkP9+dSqy/O9tmJw2JdtFRptEvM0/tXEK9A6J68=";
   };
 
   pstack = fetchFromGitHub {
     owner = "backnotprop";
     repo = "pstack";
-    rev = "9dd340887a043aa1da07a0d5c4e6918bbb3a02a0";
-    hash = "sha256-CTRN0y018Xlmnxb5Y0Zm/VPxMqVrA/wOrEkmY/nn/R4=";
+    rev = "16c0dd4f8ba0b3a56e73216298948df6950f2d55";
+    hash = "sha256-5uRbkX4qJ+I1gruUCcsTYpYST9O64/nj+ZO2m85Vn+A=";
   };
 in
 stdenvNoCC.mkDerivation {

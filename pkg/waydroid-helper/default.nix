@@ -10,6 +10,7 @@
   meson,
   ninja,
   pkg-config,
+  wayland-scanner,
   wrapGAppsHook4,
   bash,
   bindfs,
@@ -18,23 +19,37 @@
   e2fsprogs,
   fakeroot,
   fuse,
+  gtk4,
+  hidapi,
   libadwaita,
+  libdrm,
+  libevdev,
+  libgudev,
+  librsvg,
+  libshumate,
+  libxkbcommon,
   libxml2,
+  pixman,
   systemd,
   vte-gtk4,
+  wayland,
+  wayland-protocols,
+  wlroots,
   unzip,
   nix-update-script,
 }:
 
 let
-  version = "0.2.9";
+  version = "0.3.2";
 
   src = fetchFromGitHub {
     owner = "waydroid-helper";
     repo = "waydroid-helper";
     tag = "v${version}";
-    hash = "sha256-6mVb4GPD2NCsvyaqQAOFox0rNIlyOttiaZKbHBS40Rg=";
+    hash = "sha256-0R4Xs9oWvnmoS6/qn4HWGWpditDha7JefbO/6IllKUs=";
   };
+
+  subprojects = import ./subprojects.nix { inherit fetchFromGitHub; };
 in
 python3Packages.buildPythonApplication {
   pname = "waydroid-helper";
@@ -50,12 +65,20 @@ python3Packages.buildPythonApplication {
       --replace-fail ": systemd_user_unit_dir" ": '$out/lib/systemd/user'"
     substituteInPlace systemd/{system/waydroid-mount,user/waydroid-monitor}.service \
       --replace-fail "/usr/bin/waydroid-helper" "$out/bin/waydroid-helper"
-  ''
-  # com.jaoushingan.WaydroidHelper.desktop: component-name-missing, description-first-para-too-short
-  # url-homepage-missing, desktop-app-launchable-omitted, content-rating-missing, developer-info-missing
-  + ''
-    sed -i '/test(/{N;/Validate appstream file/!b;:a;N;/)/!ba;d}' data/meson.build
+
+    # Fail fast when upstream bumps a wrapped subproject revision, then stage the
+    # pre-fetched sources for offline meson builds.
+    grep -Fxq "revision = ${subprojects.casilda.rev}" subprojects/casilda.wrap
+    grep -Fxq "revision = ${subprojects.libmanette.rev}" subprojects/libmanette.wrap
+    cp -r ${subprojects.casilda} subprojects/casilda
+    cp -r ${subprojects.libmanette} subprojects/libmanette
+    chmod -R u+w subprojects/casilda subprojects/libmanette
   '';
+
+  mesonFlags = [
+    (lib.mesonEnable "embedded_window" true)
+    (lib.mesonEnable "gamepad" true)
+  ];
 
   nativeBuildInputs = [
     appstream
@@ -66,16 +89,29 @@ python3Packages.buildPythonApplication {
     meson
     ninja
     pkg-config
+    wayland-scanner
     wrapGAppsHook4
   ];
 
   buildInputs = [
     bash
     dbus
+    gtk4
+    hidapi
     libadwaita
+    libdrm
+    libevdev
+    libgudev
+    librsvg
+    libshumate
+    libxkbcommon
     libxml2
+    pixman
     systemd
     vte-gtk4
+    wayland
+    wayland-protocols
+    wlroots
   ];
 
   dontUseCmakeConfigure = true;
@@ -84,28 +120,29 @@ python3Packages.buildPythonApplication {
     aiofiles
     dbus-python
     httpx
+    pycairo
     pygobject3
     pyyaml
     pywayland
   ];
 
-  strictDeps = true;
-
   dontWrapGApps = true;
 
-  makeWrapperArgs = [
-    "\${gappsWrapperArgs[@]}"
-    "--prefix PATH : ${
-      lib.makeBinPath [
-        android-tools
-        bindfs
-        e2fsprogs
-        fakeroot
-        fuse
-        unzip
-      ]
-    }"
-  ];
+  preFixup = ''
+    makeWrapperArgs+=(
+      "''${gappsWrapperArgs[@]}"
+      --prefix PATH : ${
+        lib.makeBinPath [
+          android-tools
+          bindfs
+          e2fsprogs
+          fakeroot
+          fuse
+          unzip
+        ]
+      }
+    )
+  '';
 
   postInstallCheck = ''
     mesonCheckPhase

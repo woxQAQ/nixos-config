@@ -33,8 +33,8 @@
 }:
 let
   hashes = {
-    x86_64-linux = "sha256-bJKUNXN070OK61Qqk7uhNemdSv6yUggnc/3o514JNQU=";
-    aarch64-linux = "sha256-9EQ00Wy3dTsBI4Hy4PdLq9A5FlE74X6m5YJPaaDb/Qo=";
+    x86_64-linux = "sha256-mRJhauWS4xUEhqC0vlKnkvJeaUHTD8rt0Fdhq6kiCWE=";
+    aarch64-linux = "sha256-QvTU1Fh7RFEXr4IoHigFxZUiWJIwrkxsV0k2YwWn9q4=";
   };
   runtimeLibraryPath = lib.makeLibraryPath [
     stdenv.cc.cc.lib
@@ -66,7 +66,7 @@ in
 # Adapted from https://github.com/zed-industries/delta-nix.
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "delta-bin";
-  version = "0.31.1";
+  version = "0.31.2";
 
   src = fetchurl {
     url = "https://releases.delta.dev/releases/stable/${finalAttrs.version}/delta-linux-${stdenvNoCC.hostPlatform.parsed.cpu.name}.tar.gz";
