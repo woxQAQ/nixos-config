@@ -7,7 +7,7 @@
 {
   programs.go = {
     enable = true;
-    # Keep nixpkgs-fast pinned for Zotero; update the Go source independently.
+    # Pull Go from the faster-moving nixpkgs-fast channel; override the source version independently.
     package = fastest-pkg.go_1_27.overrideAttrs (
       finalAttrs: _previousAttrs: {
         version = "1.27.3";

@@ -30,6 +30,9 @@ let
           "obs"
           "pixpin"
           "raycast"
+          # nixpkgs builds zotero against Firefox ESR 140, which is EOL and marked
+          # insecure; the cask ships the upstream-signed binary instead
+          "zotero"
           # keep-sorted end
         ];
       };
