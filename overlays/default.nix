@@ -103,6 +103,7 @@ in
       t3code-desktop
       t3code-unwrapped
       ;
+    winc = prev.callPackage ../pkg/winc { };
     zed-editor-bin = prev.callPackage ../pkg/zed-editor-bin { };
   };
 }
