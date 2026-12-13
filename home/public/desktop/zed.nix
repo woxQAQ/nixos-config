@@ -111,6 +111,12 @@ in
           kimi = {
             type = "registry";
           };
+          amp-acp = {
+            type = "registry";
+          };
+          antigravity-acp = {
+            type = "registry";
+          };
         };
         inlay_hints = {
           enabled = false;

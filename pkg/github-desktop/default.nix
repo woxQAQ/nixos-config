@@ -3,6 +3,8 @@
   lib,
   electron,
   makeShellWrapper,
+  python3,
+  runCommand,
 }:
 /*
   Repairs two defects in the nixpkgs package that break browser sign-in and
@@ -22,45 +24,56 @@
      `makeShellWrapper` emits a shell launcher where the same snippet expands
      per launch.
 
+  Implemented as a post-build wrapper over the cached upstream package rather
+  than `overrideAttrs`, so nixpkgs updates reuse the binary cache instead of
+  fetching the ~1 GiB Yarn cache and rebuilding Electron assets from source.
+
   The main.js edit is skipped when upstream already carries the fix, so this
-  override degrades to just the wrapper change once nixpkgs catches up.
+  wrapper degrades to just the shell launcher once nixpkgs catches up.
 */
-github-desktop.overrideAttrs (old: {
-  # `makeShellWrapper` is defined by a setup hook, so it has to enter the build
-  # closure. Only `makeBinaryWrapper` ships with the package by default, which
-  # is why the launcher currently freezes the Wayland snippet into argv.
-  nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ makeShellWrapper ];
+runCommand "github-desktop-${github-desktop.version}"
+  {
+    nativeBuildInputs = [
+      makeShellWrapper
+      python3
+    ];
+    inherit (github-desktop)
+      pname
+      version
+      meta
+      passthru
+      ;
+  }
+  ''
+    mkdir -p $out/share/github-desktop/resources/app
 
-  # Rewritten rather than patched because the change is a single token inside an
-  # installPhase that is otherwise stable.
-  #
-  # `python3` is already part of nixpkgs' nativeBuildInputs, so the patch run
-  # below does not extend the closure any further.
-  installPhase = ''
-    runHook preInstall
+    ln -s ${github-desktop}/share/applications $out/share/applications
+    ln -s ${github-desktop}/share/icons $out/share/icons
 
-    mkdir -p $out/share/github-desktop
-
-    # Transpose [name][size] into [size][name].
-    for icon in app/static/logos/*.png; do
-      size="$(basename "$icon" .png)"
-      install -Dm444 "$icon" -T "$out/share/icons/hicolor/$size/github-desktop.png"
+    shopt -s dotglob nullglob
+    for item in ${github-desktop}/share/github-desktop/resources/*; do
+      name="$(basename "$item")"
+      if [ "$name" != "app" ]; then
+        ln -s "$item" "$out/share/github-desktop/resources/$name"
+      fi
     done
 
-    cp -r dist/*/resources $out/share/github-desktop
+    for item in ${github-desktop}/share/github-desktop/resources/app/*; do
+      name="$(basename "$item")"
+      if [ "$name" != "main.js" ]; then
+        ln -s "$item" "$out/share/github-desktop/resources/app/$name"
+      fi
+    done
 
     # Sign-in cannot complete until the Linux protocol branch exists.
+    cp ${github-desktop}/share/github-desktop/resources/app/main.js \
+      $out/share/github-desktop/resources/app/main.js
     chmod u+w $out/share/github-desktop/resources/app/main.js
     python3 ${./patch-linux-protocol.py} $out/share/github-desktop/resources/app/main.js
+    chmod u-w $out/share/github-desktop/resources/app/main.js
 
     makeShellWrapper ${lib.getExe electron} $out/bin/github-desktop \
       --add-flag $out/share/github-desktop/resources/app \
       --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
       --inherit-argv0
-
-    mkdir -p $out/share/icons/hicolor/512x512/apps
-    ln -s $out/share/github-desktop/resources/app/static/icon-logo.png $out/share/icons/hicolor/512x512/apps/github-desktop.png
-
-    runHook postInstall
-  '';
-})
+  ''

@@ -32,11 +32,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    hidpipe = {
-      url = "github:woxQAQ/hidpipe";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     home-manager = {
       url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -68,9 +63,6 @@
     # FlClash >= 0.9.4 requires Flutter 3.50, which has not reached
     # nixpkgs-unstable yet; drop this once the main nixpkgs ships flutter350.
     nixpkgs-flutter.url = "github:NixOS/nixpkgs/a1e3e2dc037d7fdc907e3f08675e17c37b9ef1e9";
-
-    # hidpipe's bridge patches require OpenLogi 0.6.25.
-    nixpkgs-openlogi.url = "github:nixos/nixpkgs/319e4cebef10cbb636c6ea392137b52ad105336a";
 
     nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-25.05";
 

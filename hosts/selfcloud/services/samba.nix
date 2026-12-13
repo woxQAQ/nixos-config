@@ -63,10 +63,10 @@
     avahi = {
       enable = true;
       openFirewall = true;
-      publish = {
-        enable = true;
-        domain = true;
-        addresses = true;
+      settings.publish = {
+        disable-publishing = false;
+        publish-domain = true;
+        publish-addresses = true;
       };
       extraServiceFiles.smb = /* xml */ ''
         <?xml version="1.0" standalone='no'?>

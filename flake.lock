@@ -336,26 +336,6 @@
         "type": "github"
       }
     },
-    "hidpipe": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1795340238,
-        "narHash": "sha256-Z+wwGLFAawkdbdcp0FPA2/7fHAlOM5dl/QX7UOBp46Q=",
-        "owner": "woxQAQ",
-        "repo": "hidpipe",
-        "rev": "f6b3bdfaf81afef3ec762be86f0df58733951684",
-        "type": "github"
-      },
-      "original": {
-        "owner": "woxQAQ",
-        "repo": "hidpipe",
-        "type": "github"
-      }
-    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -566,22 +546,6 @@
         "owner": "NixOS",
         "repo": "nixpkgs",
         "rev": "a1e3e2dc037d7fdc907e3f08675e17c37b9ef1e9",
-        "type": "github"
-      }
-    },
-    "nixpkgs-openlogi": {
-      "locked": {
-        "lastModified": 1791966044,
-        "narHash": "sha256-t1hT8UW97rFCWCJO7/pClvu0AhLN5V3uir2M0ic4w/Q=",
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "319e4cebef10cbb636c6ea392137b52ad105336a",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "319e4cebef10cbb636c6ea392137b52ad105336a",
         "type": "github"
       }
     },
@@ -806,7 +770,6 @@
         "disko": "disko",
         "flake-parts": "flake-parts",
         "helix": "helix",
-        "hidpipe": "hidpipe",
         "home-manager": "home-manager",
         "llm-agents": "llm-agents",
         "nix-darwin": "nix-darwin",
@@ -815,7 +778,6 @@
         "nixpkgs-darwin": "nixpkgs-darwin",
         "nixpkgs-fast": "nixpkgs-fast",
         "nixpkgs-flutter": "nixpkgs-flutter",
-        "nixpkgs-openlogi": "nixpkgs-openlogi",
         "nixpkgs-stable": "nixpkgs-stable",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "nixvim": "nixvim",

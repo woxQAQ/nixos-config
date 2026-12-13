@@ -16,7 +16,6 @@ in
         nixos-modules = [
           # Bootstrap without an agenix identity; restore secrets after rekeying.
           inputs.disko.nixosModules.disko
-          inputs.hidpipe.nixosModules.default
           ../hosts/${name}
           ../modules/x86_64-linux/system
           ../modules/x86_64-linux/desktop
@@ -25,7 +24,7 @@ in
               environment = "niri";
               fcitx5.enable = true;
               game.enable = true;
-              game.maa.enable = true;
+              game.maa.enable = false;
             };
           }
           ../modules/x86_64-linux/packages
@@ -66,17 +65,6 @@ in
               user = name;
             };
           }
-          {
-            # Linux 捕获端:niri-session 已把 WAYLAND_DISPLAY 导入
-            # systemd 用户环境,边缘屏障随 graphical-session.target 启动。
-            services.hidpipe = {
-              enable = true;
-              user = name;
-              openFirewall = true;
-              latencyStats = true;
-              clipboard.enable = true;
-            };
-          }
         ];
         home-modules = [
           ../home/nixos
@@ -91,7 +79,7 @@ in
           {
             modules.public = {
               cloud-native.enable = true;
-              vscode.enable = true;
+              vscode.enable = false;
               zed.enable = true;
               neovim.enable = true;
               helix.enable = true;

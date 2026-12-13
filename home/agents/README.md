@@ -8,6 +8,7 @@ use llm-agents flake to apply agent.
 - codex(cli)
 - kimi code
 - grok
+- amp
 
 - t3code
 - maka

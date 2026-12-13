@@ -40,32 +40,6 @@ let
   ]
   ++ [
     ../home/agents
-    inputs.hidpipe.homeManagerModules.default
-    (
-      { fastest-pkg, ... }:
-      {
-        # macOS 注入端。woxqaq.local 由 Linux 侧 avahi 发布。
-        # 固定安装并签名 ~/Applications 中的两个 agent；首次迁移需授权一次。
-        launchd.agents.hidpipe.config.EnvironmentVariables.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT =
-          "http://selfcloud.local:9428/insert/opentelemetry/v1/logs";
-        services.hidpipe = {
-          enable = true;
-          localSigning.enable = true;
-          host = "woxqaq.local";
-          latencyStats = true;
-          trace.endpoint = "http://selfcloud.local:10428/insert/opentelemetry/v1/traces";
-          inputFeedback = true;
-          clipboard = {
-            enable = true;
-          };
-          openlogi = {
-            enable = true;
-            gui.enable = true;
-            basePackage = fastest-pkg.openlogi;
-          };
-        };
-      }
-    )
     {
       modules.agents = {
         profile = "terminal";

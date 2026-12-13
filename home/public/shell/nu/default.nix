@@ -52,8 +52,10 @@ in
 {
   programs.nushell = {
     enable = true;
-    # Reload the current generation even when a parent shell sourced an older one.
+    # Reload the current generation even when a parent shell sourced an older one;
+    # HM's built-in loader skips reloading when __HM_SESS_VARS_SOURCED is already set.
     # Bash preserves Home Manager's POSIX variable expansion and search paths.
+    loadSessionVariables = false;
     extraEnv = # nu
       ''
         load-env (

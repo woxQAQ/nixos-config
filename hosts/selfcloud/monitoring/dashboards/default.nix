@@ -4,7 +4,6 @@ let
   dLib = import ./lib.nix { inherit lib monitoringLib; };
   dashboardNames = [
     "flclash"
-    "hidpipe"
     "magpie"
     "node-exporter"
     "storage"

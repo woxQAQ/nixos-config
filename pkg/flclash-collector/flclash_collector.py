@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -190,7 +190,7 @@ def parse_rfc3339_ns(value: str | None, fallback_ns: int) -> int:
                 text = text[: dot + 1] + frac[:6] + text[tz_pos:]
         dt = datetime.fromisoformat(text)
         if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
+            dt = dt.replace(tzinfo=UTC)
         return int(dt.timestamp() * 1_000_000_000)
     except ValueError:
         return fallback_ns
@@ -764,7 +764,7 @@ async def run_collector(args: argparse.Namespace) -> None:
         while not stop_event.is_set():
             try:
                 await asyncio.wait_for(stop_event.wait(), timeout=args.flush_interval)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 pass
             await flush_once(tracker, exporter)
 
@@ -788,7 +788,7 @@ async def run_collector(args: argparse.Namespace) -> None:
                     logged_waiting = True
                 try:
                     await asyncio.wait_for(stop_event.wait(), timeout=5.0)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     pass
                 continue
 
@@ -842,7 +842,7 @@ async def run_collector(args: argparse.Namespace) -> None:
                 tracker.reset_connection_state()
                 try:
                     await asyncio.wait_for(stop_event.wait(), timeout=backoff)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     pass
                 backoff = min(backoff * 2.0, 30.0)
     finally:

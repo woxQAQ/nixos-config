@@ -9,12 +9,20 @@
     ./nix.nix
     ./vm.nix
     # ./waydroid-houdini.nix
-    ./openlogi
     ./monitoring.nix
     ../../cert
   ];
 
   networking.hostName = "woxQAQ";
+
+  # G Pro advertises keyboard capabilities; keyd's wildcard grabs it.
+  services.keyd.keyboards.default.ids = [
+    "*"
+    # 4069 = MX Master 2S (retired but its receiver stays plugged in).
+    "-046d:4069"
+    # 4079 = G Pro (current pointer).
+    "-046d:4079"
+  ];
 
   networking.firewall = {
     # Trust all traffic from LAN

@@ -8,6 +8,8 @@
         # Limit kernel/initrd copies on the shared Windows ESP.
         configurationLimit = 10;
         consoleMode = "max";
+        # Ignore ESRCH when bootctl skips Windows's EFI/BOOT/BOOTX64.EFI on the shared ESP.
+        graceful = true;
       };
       efi.canTouchEfiVariables = true;
     };
