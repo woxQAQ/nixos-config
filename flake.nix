@@ -38,7 +38,7 @@
     };
 
     home-manager = {
-      url = "github:nix-community/home-manager/master";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -59,12 +59,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    nixpkgs = {
-      # url = "github:NixOS/nixpkgs/18dd725c29603f582cf1900e0d25f9f1063dbf11";
-      url = "github:nixos/nixpkgs/nixpkgs-unstable";
-      # url = "github:NixOS/nixpkgs/master";
-    };
-
     nixpkgs-darwin.url = "github:nixos/nixpkgs/nixpkgs-unstable";
 
     nixpkgs-fast = {
@@ -75,9 +69,14 @@
     # nixpkgs-unstable yet; drop this once the main nixpkgs ships flutter350.
     nixpkgs-flutter.url = "github:NixOS/nixpkgs/a1e3e2dc037d7fdc907e3f08675e17c37b9ef1e9";
 
+    # hidpipe's bridge patches require OpenLogi 0.6.25.
+    nixpkgs-openlogi.url = "github:nixos/nixpkgs/319e4cebef10cbb636c6ea392137b52ad105336a";
+
     nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-25.05";
 
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
+
+    nixpkgs.url = "github:nixos/nixpkgs/nixpkgs-26.11";
 
     nixvim = {
       url = "github:nix-community/nixvim";
