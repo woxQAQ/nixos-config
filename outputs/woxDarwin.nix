@@ -45,7 +45,7 @@ let
     ../home/agents
     {
       modules.agents = {
-        profile = "terminal";
+        profile = "full";
       };
     }
     ../home/public/profiles/workstation.nix

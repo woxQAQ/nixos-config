@@ -115,15 +115,19 @@ in
         agents.tuicr
         agents.rtk
       ]
-      ++ lib.optionals (cfg.profile == "full") [
-        pkgs.delta-bin
-        agents.antigravity-hub
-        (pkgs.t3code-desktop.override {
-          t3code = pkgs.t3code.override {
-            providerPackages = map (name: agents.${name}) providerNames;
-          };
-        })
-      ]
+      ++ lib.optionals (cfg.profile == "full") (
+        [
+          agents.antigravity-hub
+          (pkgs.t3code-desktop.override {
+            t3code = pkgs.t3code.override {
+              providerPackages = map (name: agents.${name}) providerNames;
+            };
+          })
+        ]
+        # delta-bin only ships Linux binaries (pkg/delta-bin), so Delta
+        # stays unavailable on Darwin.
+        ++ lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.delta-bin
+      )
       ++ cfg.extraPackages;
     file = {
       ".codex/AGENTS.md".text = mkAgentInstructions {
@@ -135,9 +139,11 @@ in
       ".pi/agent/APPEND_SYSTEM.md".text = mkAgentInstructions { codemode = true; };
       ".grok/AGENTS.md".text = defaultInstructions;
       # ".config/amp/AGENTS.md".text = defaultInstructions;
+      # ".claude/CLAUDE.md".text = agentInstructions;
+    }
+    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
       "${config.home.homeDirectory}/.config/delta/AGENTS.md".text =
         defaultInstructions;
-      # ".claude/CLAUDE.md".text = agentInstructions;
     };
   };
 }
