@@ -57,6 +57,7 @@
     github-desktop
 
     leetgo
+    winc
     magpie
     obsidian
     bitwarden-desktop

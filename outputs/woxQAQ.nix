@@ -47,11 +47,16 @@ in
           ../modules/hardware/storage
           ../modules/hardware/audio
           ../modules/hardware/controllers
+          ../modules/hardware/logitech
           {
             modules.hardware = {
               opengl.enable = true;
               controllers.playstation.enable = true;
               controllers.playstation.dualsenseTouchpad = "remap";
+              logitech = {
+                gaming.enable = true;
+                solaar.enable = true;
+              };
               amd = {
                 enable = true;
                 rocm.enable = true;

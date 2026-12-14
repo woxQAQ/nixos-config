@@ -17,7 +17,6 @@ let
     "grok"
     "claude-code"
     "antigravity-cli"
-    "amp"
   ];
   providerNames = [
     "claude-code"
@@ -112,10 +111,10 @@ in
         pkgs.pnpm
         pkgs.devenv
         agents.tuicr
+        agents.rtk
       ]
       ++ lib.optionals (cfg.profile == "full") [
         pkgs.delta-bin
-        pkgs.maka
         agents.antigravity-hub
         (pkgs.t3code-desktop.override {
           t3code = pkgs.t3code.override {
@@ -133,7 +132,7 @@ in
       # will be injected into system prompt
       ".pi/agent/APPEND_SYSTEM.md".text = mkAgentInstructions { codemode = true; };
       ".grok/AGENTS.md".text = defaultInstructions;
-      ".config/amp/AGENTS.md".text = defaultInstructions;
+      # ".config/amp/AGENTS.md".text = defaultInstructions;
       "${config.home.homeDirectory}/.config/delta/AGENTS.md".text =
         defaultInstructions;
       # ".claude/CLAUDE.md".text = agentInstructions;

@@ -20,8 +20,9 @@
     "*"
     # 4069 = MX Master 2S (retired but its receiver stays plugged in).
     "-046d:4069"
-    # 4079 = G Pro (current pointer).
+    # 4079 = G Pro (Lightspeed wireless), c088 = G Pro (wired USB).
     "-046d:4079"
+    "-046d:c088"
   ];
 
   networking.firewall = {

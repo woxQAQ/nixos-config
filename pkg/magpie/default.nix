@@ -24,18 +24,18 @@ let
     {
       x86_64-linux = {
         arch = "amd64";
-        hash = "sha256-jgbfA7N0kdTLvmZJ2o8FjRgf4Lh0xDdg4jFBrsxFXYQ=";
+        hash = "sha256-vs1e0p1YOQq+gzL5d+VJXTRL58HPOg3of3eUAjlqjYY=";
       };
       aarch64-linux = {
         arch = "arm64";
-        hash = "sha256-F8w4ZnWGdAHtqWYnvveQILO8XgHTK115tVAGTl8YPtU=";
+        hash = "sha256-/RTFfhyLBCFyJ5TtpandKp/kgadUFqanYPxTk7gCBn8=";
       };
     }
     .${stdenvNoCC.hostPlatform.system};
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "magpie";
-  version = "0.1.6025";
+  version = "0.1.6447";
 
   src = fetchurl {
     url = "https://github.com/yetone/magpie/releases/download/v${finalAttrs.version}/magpie-linux-${platform.arch}";
