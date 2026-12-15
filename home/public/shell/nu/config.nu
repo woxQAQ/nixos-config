@@ -132,3 +132,12 @@ def loc [
     | where lang != Total
     | sort-by code -r
 }
+
+# Find external commands and resolve symlinks in the path column.
+def which-real [
+    cmd: string
+    --all(-a) # Show all matches in PATH order.
+] {
+    which --all=$all $"^($cmd)"
+    | update path {|row| $row.path | path expand }
+}
