@@ -68,7 +68,7 @@ nu scripts/update-pkgs.nu --all --dry-run
 nu scripts/update-pkgs.nu magpie --all
 ```
 
-检查阶段沿用 `--jobs` 并发设置，实际更新按包串行执行。普通包先下载并计算所有 hash，准备完整文本，检查 Nix 语法，并确认原文件未在准备期间被修改，最后写回 `default.nix`。同一个包的多个技能来源一起准备、一起写回；某个下载失败不会留下半套版本与 hash。版本或 hash 文本不能唯一定位时会报错。
+检查阶段沿用 `--jobs` 并发设置，实际更新按包串行执行。普通包先下载并计算所有 hash，准备完整文本，检查 Nix 语法，并确认原文件未在准备期间被修改，最后写回包目录内的目标 `.nix` 文件（单个 `default.nix` 或一组同目录 `.nix` 文件，如 `waydroid-helper` 同步更新 `default.nix` 与 `subprojects.nix`）。同一个包的多个技能来源一起准备、一起写回；某个下载失败不会留下半套版本与 hash。版本或 hash 文本不能唯一定位时会报错。
 
 包内的 `update.nu` 维护下载来源，默认输出更新计划 JSON，供统一入口应用；它们不再次查询 latest，因此应用的版本就是交互选择时看到的版本。普通二进制包会更新所配置的所有架构，字体包会同时更新字体与许可证。共享的 `release-plan` 按 `default.nix` 中 hash 的出现顺序接收 URL 列表，新增或调整来源时必须同步修改包内列表。
 

@@ -15,6 +15,8 @@ let
   ]
   ++ lib.optionals (cfg.profile == "terminal" || cfg.profile == "full") [
     "grok"
+    # "amp"
+    # "amp-desktop"
     "claude-code"
     "antigravity-cli"
   ];

@@ -7,13 +7,17 @@ export def replace-once [text: string, old: string, new: string] {
     $text | str replace $old $new
 }
 
-export def prefetch [url: string, --unpack] {
+export def prefetch-file [url: string, --unpack] {
     let flags = if $unpack { ['--unpack'] } else { [] }
     let fetched = (^nix store prefetch-file --json --hash-type sha256 ...$flags $url | complete)
     if $fetched.exit_code != 0 {
         error make {msg: $"Prefetch failed for ($url): ($fetched.stderr | str trim)"}
     }
-    $fetched.stdout | from json | get hash
+    $fetched.stdout | from json
+}
+
+export def prefetch [url: string, --unpack] {
+    (if $unpack { prefetch-file $url --unpack } else { prefetch-file $url }).hash
 }
 
 export def release-plan [
@@ -47,43 +51,47 @@ export def release-plan [
     {path: $file, original: $original, updated: $updated}
 }
 
-export def pins-plan [file: path, updates: list<any>] {
-    let original = (open --raw $file)
+export def read-github-pins [file: path] {
     let blocks = (
-        $original
+        open --raw $file
         | parse --regex '(?s)(?P<block>fetchFromGitHub\s*\{[^}]+\})'
         | get block
     )
+    if ($blocks | is-empty) {
+        error make {msg: $"No literal fetchFromGitHub sources in ($file)"}
+    }
+    $blocks | each {|block|
+        let owner = $block | parse --regex 'owner = "(?P<value>[^"]+)";' | get value | first
+        let repo = $block | parse --regex 'repo = "(?P<value>[^"]+)";' | get value | first
+        let rev = $block | parse --regex 'rev = "(?P<value>[^"]+)";' | get value | first
+        let hash = $block | parse --regex 'hash = "(?P<hash>sha256-[^"]+)";' | get hash | first
+        {block: $block, source: $"($owner)/($repo)", rev: $rev, hash: $hash}
+    }
+}
+
+export def pins-plan [file: path, updates: list<any>] {
+    let original = (open --raw $file)
+    let pins = (read-github-pins $file)
     mut updated = $original
     for row in $updates {
         if $row.status != 'changed' or $row.latest !~ '^[0-9a-f]{40}$' {
             error make {msg: 'Commit updater requires a full commit SHA'}
         }
-        let matching = ($blocks | where {|block|
-            let owner = $block | parse --regex 'owner = "(?P<value>[^"]+)";' | get value | first
-            let repo = $block | parse --regex 'repo = "(?P<value>[^"]+)";' | get value | first
-            $"($owner)/($repo)" == $row.source
-        })
+        let matching = $pins | where source == $row.source
         if ($matching | length) != 1 { error make {msg: $"Ambiguous source: ($row.source)"} }
-        let block = $matching.0
-        let old_hash = (
-            $block
-            | parse --regex 'hash = "(?P<hash>sha256-[^"]+)";'
-            | get hash
-            | first
-        )
+        let pin = $matching.0
         let hash = (
             prefetch $"https://github.com/($row.source)/archive/($row.latest).tar.gz" --unpack
         )
         let revised = (
             (replace-once
-                $block
+                $pin.block
                 $'rev = "($row.current)";'
                 $'rev = "($row.latest)";'
             )
-            | str replace $old_hash $hash
+            | str replace $pin.hash $hash
         )
-        $updated = (replace-once $updated $block $revised)
+        $updated = (replace-once $updated $pin.block $revised)
     }
     {path: $file, original: $original, updated: $updated}
 }

@@ -1,12 +1,12 @@
 { fetchFromGitHub }:
 {
-  # Kept separate from default.nix so pkg/waydroid-helper/update.nu can continue
-  # updating the single main tarball hash unambiguously.
+  # Meson wrap subprojects; pkg/waydroid-helper/update.nu syncs these pins from
+  # each release's subprojects/*.wrap files alongside default.nix.
   casilda = fetchFromGitHub {
     owner = "waydroid-helper";
     repo = "casilda";
-    rev = "46e8dd89264a9f5fa9568646c0c0748bb136c8ae";
-    hash = "sha256-PdQqo9SU6GsNO/vtIPcGd/HV65bRtfMqe5x+HAnIsnE=";
+    rev = "ae58da1a58a3c5b04362d2e04ce207094baf0815";
+    hash = "sha256-/idQO6RICn8qLKFLiB7qMMfHNQ+OCS0u7LHsUvMoPuY=";
   };
 
   libmanette = fetchFromGitHub {

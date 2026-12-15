@@ -36,6 +36,8 @@ let
       "why"
       "bro"
     ];
+    sorrycc = [ "prune-tests" ];
+    stop-slop = [ "stop-slop" ];
   }
   // lib.optionalAttrs (neuve.enable && neuve.skills.enable) {
     neuve = [ "neuve" ];

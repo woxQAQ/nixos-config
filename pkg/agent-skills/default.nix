@@ -61,6 +61,20 @@ let
     rev = "16c0dd4f8ba0b3a56e73216298948df6950f2d55";
     hash = "sha256-5uRbkX4qJ+I1gruUCcsTYpYST9O64/nj+ZO2m85Vn+A=";
   };
+
+  sorryccSkills = fetchFromGitHub {
+    owner = "sorrycc";
+    repo = "skills";
+    rev = "de5ab15197014935539a1a4229f5add2625315eb";
+    hash = "sha256-vGtLBS1IlGA8tLpQLoqbztHMZuzWmWwXFPDGWMbv0d0=";
+  };
+
+  stopSlop = fetchFromGitHub {
+    owner = "hardikpandya";
+    repo = "stop-slop";
+    rev = "8da1f030185bdfe8471220585162991eaeb970e9";
+    hash = "sha256-JMqlCRVEAfwG1TLMDpnamznkBfkmX6e2XyETTTH/TSE=";
+  };
 in
 stdenvNoCC.mkDerivation {
   pname = "agent-skills";
@@ -81,7 +95,9 @@ stdenvNoCC.mkDerivation {
       jscpd=${jscpd}/skills \
       kill-ai-slop=${killAiSlop}/skill \
       mattpocock=${mattPocockSkills}/skills \
-      pstack=${pstack}/skills ${
+      pstack=${pstack}/skills \
+      sorrycc=${sorryccSkills}/skills \
+      stop-slop=${stopSlop} ${
         lib.optionalString (neuve != null) "neuve=${neuve}/share/neuve/skills"
       }
 

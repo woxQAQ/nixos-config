@@ -207,6 +207,12 @@ check-store:
 
 # Delete system and user Nix generations older than seven days.
 [group('maintenance')]
+clean:
+  sudo nix profile wipe-history --profile /nix/var/nix/profiles/system
+  # Wipe out home-manager's history
+  # nix profile wipe-history --profile $"($env.XDG_STATE_HOME)/nix/profiles/home-manager"
+  nix profile wipe-history --profile $XDG_STATE_HOME/nix/profiles/home-manager
+[group('maintenance')]
 gc:
   # garbage collect all unused nix store entries(system-wide)
   sudo nix-collect-garbage --delete-older-than 7d
