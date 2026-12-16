@@ -727,6 +727,27 @@
         "type": "github"
       }
     },
+    "noctalia-greeter": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797257044,
+        "narHash": "sha256-Q6zDDUanMwSYgIL3VQfwHMN7pnUv/VYac1R3uCHFVYo=",
+        "owner": "noctalia-dev",
+        "repo": "noctalia-greeter",
+        "rev": "559bb9691e0ead9fecc19a7e6bc3dcb176ee10bf",
+        "type": "github"
+      },
+      "original": {
+        "owner": "noctalia-dev",
+        "ref": "v1.7.3",
+        "repo": "noctalia-greeter",
+        "type": "github"
+      }
+    },
     "nu_scripts": {
       "flake": false,
       "locked": {
@@ -782,6 +803,7 @@
         "nixpkgs-unstable": "nixpkgs-unstable",
         "nixvim": "nixvim",
         "noctalia": "noctalia",
+        "noctalia-greeter": "noctalia-greeter",
         "nu_scripts": "nu_scripts",
         "obelisk": "obelisk",
         "secrets": "secrets",
@@ -896,11 +918,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797333534,
-        "narHash": "sha256-rCSUbllaS6jgeHYqBbii1GlXBTv7RD03pxKiQwwvTT4=",
+        "lastModified": 1797421071,
+        "narHash": "sha256-13WpQM/bnVJJ4dMs9pxgm12DR4b6LPtmwGd+WT0fSNE=",
         "owner": "woxQAQ",
         "repo": "t3code",
-        "rev": "786823558e39a6589d436dd599caeb9dd5179ac6",
+        "rev": "6d2b6a2460be6c3266e34f5a9cbecdd5135acf95",
         "type": "github"
       },
       "original": {

@@ -65,6 +65,11 @@ let
       };
       actual = {
         noctalia = home.programs.noctalia.enable;
+        noctaliaGreeter = host.config.services.displayManager.noctalia-greeter.enable;
+        tuigreet =
+          host.config.services.greetd.enable
+          && host.config.services.greetd.useTextGreeter
+          && lib.hasInfix "tuigreet" host.config.services.greetd.settings.default_session.command;
         recordingTool = lib.elem "gpu-screen-recorder" packages;
         hyprshot = lib.elem "hyprshot" packages;
         hyprland = home.wayland.windowManager.hyprland.enable;
@@ -78,6 +83,8 @@ let
       };
       wanted = {
         inherit (expected) noctalia hyprland session;
+        noctaliaGreeter = expected.noctalia;
+        tuigreet = expected.hyprland;
         recordingTool = expected.noctalia;
         hyprshot = expected.hyprland;
         waybar = expected.hyprland;
@@ -93,8 +100,36 @@ let
     ) "${name}: expected ${builtins.toJSON wanted}, got ${builtins.toJSON actual}";
     assert home.gtk.enable && home.qt.enable && home.programs.mpv.enable;
     assert home.programs.firefox.enable && lib.elem "wl-clipboard" packages;
+    assert
+      expected.noctalia
+      -> (
+        !host.config.services.greetd.useTextGreeter
+        && lib.hasInfix "noctalia-greeter-session" host.config.services.greetd.settings.default_session.command
+      );
     # Force Home Manager's generated files and assertions for each full configuration.
     assert builtins.isString home.home.activationPackage.drvPath;
     true;
+  hyprlandWithNoctalia =
+    let
+      host = flake.nixosConfigurations.windows-vm1.extendModules {
+        modules = [
+          {
+            modules.desktop.environment = lib.mkForce "hyprland";
+            home-manager.users.woxQAQ.programs.noctalia.enable = lib.mkForce true;
+            home-manager.users.woxQAQ.wayland.windowManager.hyprland.settings.exec-once =
+              lib.mkForce
+                [ ];
+          }
+        ];
+      };
+    in
+    assert host.config.services.displayManager.noctalia-greeter.enable;
+    assert !host.config.services.greetd.useTextGreeter;
+    assert
+      !lib.hasInfix "tuigreet" host.config.services.greetd.settings.default_session.command;
+    true;
 in
-lib.mapAttrs check environments
+(lib.mapAttrs check environments)
+// {
+  inherit hyprlandWithNoctalia;
+}

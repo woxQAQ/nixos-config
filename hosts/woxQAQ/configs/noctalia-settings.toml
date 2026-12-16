@@ -2,6 +2,7 @@ config_version = 16
 
 [backdrop]
 blur_intensity = 0.47999998927116394
+enabled = true
 
 [bar.default]
 background_opacity = 0.7799999825656414
@@ -205,7 +206,7 @@ magpie_poll_seconds = 5
 magpie_window = "24h"
 
 [plugins]
-enabled = ["woxQAQ/stats"]
+enabled = ["woxQAQ/stats", "noctalia/translator"]
 
 [[plugins.source]]
 kind = "git"
@@ -225,7 +226,11 @@ name = "noctalia-stats"
 [shell]
 font_family = "Inter Noto Sans SC"
 lang = "zh-Hans"
+niri_overview_type_to_launch_enabled = true
 screen_time_enabled = true
+
+[shell.panel]
+transparency_mode = "glass"
 
 [shell.screen_corners]
 enabled = true
@@ -242,7 +247,18 @@ sync_color_scheme = true
 wallpaper_scheme = "m3-content"
 
 [theme.templates]
-builtin_ids = ["gtk3", "gtk4", "qt", "kcolorscheme", "niri"]
+builtin_ids = ["gtk3", "gtk4", "ghostty", "kcolorscheme", "niri", "qt"]
+community_ids = [
+  "antigravity",
+  "pi-agent",
+  "zed",
+  "steam",
+  "fastfetch",
+  "glow",
+  "lazygit",
+  "starship",
+  "yazi",
+]
 
 [wallpaper]
 directory = "/home/woxQAQ/Pictures/Wallpapers"

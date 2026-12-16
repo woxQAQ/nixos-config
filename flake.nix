@@ -79,6 +79,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    noctalia-greeter = {
+      url = "github:noctalia-dev/noctalia-greeter/v1.7.3";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     nu_scripts = {
       url = "github:nushell/nu_scripts";
       flake = false;
