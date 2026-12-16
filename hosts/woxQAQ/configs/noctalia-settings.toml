@@ -8,56 +8,56 @@ enabled = true
 background_opacity = 0.7799999825656414
 capsule = true
 capsule_thickness = 0.79999998584389687
-center = ["active_window", "caffeine", "media"]
+center = [ "active_window", "caffeine", "media" ]
 contact_shadow = true
 end = [
-  "tray",
-  "notifications",
-  "clipboard",
-  "network",
-  "bluetooth",
-  "volume",
-  "brightness",
-  "battery",
-  "clock",
-  "control-center",
-  "wallpaper",
-  "session",
+    "tray",
+    "notifications",
+    "clipboard",
+    "network",
+    "bluetooth",
+    "volume",
+    "brightness",
+    "battery",
+    "clock",
+    "control-center",
+    "wallpaper",
+    "session"
 ]
 font_family = "Inter Noto Sans SC"
 margin_ends = 20
 padding = 12
-start = ["launcher", "workspaces", "group:g1", "group:g2"]
+start = [ "launcher", "workspaces", "group:g1", "group:g2", "shaders-bar" ]
 thickness = 40
 widget_spacing = 7
 
-[bar.default.monitor.HDMI-A-2]
-padding = 13
-scale = 1.0000000074505806
-start = ["launcher", "workspaces", "group:g1", "group:g2"]
+    [bar.default.monitor.HDMI-A-2]
+    padding = 13
+    scale = 1.0000000074505806
+    start = [ "launcher", "workspaces", "group:g1", "group:g2" ]
 
-[[bar.default.capsule_group]]
-accordion = false
-accordion_direction = "end"
-border = ""
-border_width = 1.0
-enabled = false
-fill = "surface_container"
-id = "g1"
-members = ["cpu", "ram", "disk", "network_tx", "network_rx", "temp"]
-opacity = 1.0
-padding = 6.0
+    [[bar.default.capsule_group]]
+    accordion = false
+    accordion_direction = "end"
+    border = ""
+    border_width = 1.0
+    enabled = false
+    fill = "surface_container"
+    id = "g1"
+    members = [ "cpu", "ram", "disk", "network_tx", "network_rx", "temp" ]
+    opacity = 1.0
+    padding = 6.0
 
-[[bar.default.capsule_group]]
-accordion = false
-accordion_direction = "end"
-border_width = 1.0
-enabled = true
-fill = "surface_container"
-id = "g2"
-members = ["cpu_2", "memory", "disk_2", "network_2", "magpie", "gpu"]
-opacity = 1.0
-padding = 6.0
+    [[bar.default.capsule_group]]
+    accordion = false
+    accordion_direction = "end"
+    border_width = 1.0
+    enabled = true
+    fill = "surface_container"
+    id = "g2"
+    members = [ "cpu_2", "memory", "disk_2", "network_2", "magpie", "gpu" ]
+    opacity = 1.0
+    padding = 6.0
 
 [brightness]
 enable_ddcutil = true
@@ -66,18 +66,26 @@ enable_ddcutil = true
 schema_version = 2
 widget_order = []
 
-[desktop_widgets.grid]
-cell_size = 16
-major_interval = 4
-visible = true
+    [desktop_widgets.grid]
+    cell_size = 16
+    major_interval = 4
+    visible = true
 
-[desktop_widgets.widget]
+    [desktop_widgets.widget]
 
 [dock]
 enabled = true
 reserve_space = false
 show_dots = true
 smart_auto_hide = true
+
+[hot_corners]
+delay_ms = 150
+enabled = true
+
+    [hot_corners.top_left]
+    action = "command"
+    command = "umbriel msg overview-toggle"
 
 [location]
 address = "Quanzhou"
@@ -87,100 +95,96 @@ longitude = 118.67570000000001
 [lockscreen_widgets]
 enabled = false
 schema_version = 2
-widget_order = [
-  "lockscreen-login-box@DP-3",
-  "lockscreen-login-box@HDMI-A-2",
-  "lockscreen-login-box@DP-4",
-]
+widget_order = [ "lockscreen-login-box@DP-3", "lockscreen-login-box@HDMI-A-2", "lockscreen-login-box@DP-4" ]
 
-[lockscreen_widgets.grid]
-cell_size = 16
-major_interval = 4
-visible = true
+    [lockscreen_widgets.grid]
+    cell_size = 16
+    major_interval = 4
+    visible = true
 
-[lockscreen_widgets.widget."lockscreen-login-box@DP-3"]
-box_height = 196.0
-box_width = 810.0
-cx = 1024.0
-cy = 969.99993896484375
-output = "DP-3"
-placement_height = 1152.0
-placement_width = 2048.0
-rotation = 0.0
-type = "login_box"
+    [lockscreen_widgets.widget."lockscreen-login-box@DP-3"]
+    box_height = 196.0
+    box_width = 810.0
+    cx = 1024.0
+    cy = 969.99993896484375
+    output = "DP-3"
+    placement_height = 1152.0
+    placement_width = 2048.0
+    rotation = 0.0
+    type = "login_box"
 
-[lockscreen_widgets.widget."lockscreen-login-box@DP-3".settings]
-background_color = "surface_container"
-background_opacity = 0.88
-background_radius = 12.0
-center_password_text = false
-input_opacity = 1.0
-input_radius = 6.0
-layout = "regular"
-show_caps_lock = true
-show_keyboard_layout = true
-show_login_button = true
-show_media = true
-show_password_reveal = true
-show_session_buttons = true
-show_unlock_hint = true
-show_weather = true
+        [lockscreen_widgets.widget."lockscreen-login-box@DP-3".settings]
+        background_color = "surface_container"
+        background_opacity = 0.88
+        background_radius = 12.0
+        center_password_text = false
+        input_opacity = 1.0
+        input_radius = 6.0
+        layout = "regular"
+        show_caps_lock = true
+        show_keyboard_layout = true
+        show_login_button = true
+        show_media = true
+        show_password_reveal = true
+        show_session_buttons = true
+        show_unlock_hint = true
+        show_weather = true
 
-[lockscreen_widgets.widget."lockscreen-login-box@DP-4"]
-box_height = 196.0
-box_width = 810.0
-cx = 1024.0
-cy = 1006.4000244140625
-output = "DP-4"
-placement_height = 1152.0
-placement_width = 2048.0
-rotation = 0.0
-type = "login_box"
+    [lockscreen_widgets.widget."lockscreen-login-box@DP-4"]
+    box_height = 196.0
+    box_width = 810.0
+    cx = 1024.0
+    cy = 1006.4000244140625
+    output = "DP-4"
+    placement_height = 1152.0
+    placement_width = 2048.0
+    rotation = 0.0
+    type = "login_box"
 
-[lockscreen_widgets.widget."lockscreen-login-box@DP-4".settings]
-background_color = "surface_container"
-background_opacity = 0.88
-background_radius = 12.0
-center_password_text = false
-input_opacity = 1.0
-input_radius = 6.0
-layout = "regular"
-show_caps_lock = true
-show_keyboard_layout = true
-show_login_button = true
-show_media = true
-show_password_reveal = true
-show_session_buttons = true
-show_unlock_hint = true
-show_weather = true
+        [lockscreen_widgets.widget."lockscreen-login-box@DP-4".settings]
+        background_color = "surface_container"
+        background_opacity = 0.88
+        background_radius = 12.0
+        center_password_text = false
+        input_opacity = 1.0
+        input_radius = 6.0
+        layout = "regular"
+        show_caps_lock = true
+        show_keyboard_layout = true
+        show_login_button = true
+        show_media = true
+        show_password_reveal = true
+        show_session_buttons = true
+        show_unlock_hint = true
+        show_weather = true
 
-[lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-2"]
-box_height = 196.0
-box_width = 810.0
-cx = 767.99993896484375
-cy = 761.62493896484375
-output = "HDMI-A-2"
-placement_height = 864.0
-placement_width = 1536.0
-rotation = 0.0
-type = "login_box"
+    [lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-2"]
+    box_height = 196.0
+    box_width = 810.0
+    cx = 767.99993896484375
+    cy = 761.62493896484375
+    output = "HDMI-A-2"
+    placement_height = 864.0
+    placement_width = 1536.0
+    rotation = 0.0
+    type = "login_box"
 
-[lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-2".settings]
-background_color = "surface_container"
-background_opacity = 0.88
-background_radius = 12.0
-center_password_text = false
-input_opacity = 1.0
-input_radius = 6.0
-layout = "regular"
-show_caps_lock = true
-show_keyboard_layout = true
-show_login_button = true
-show_media = true
-show_password_reveal = true
-show_session_buttons = true
-show_unlock_hint = true
-show_weather = true
+        [lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-2".settings]
+        background_color = "surface_container"
+        background_opacity = 0.88
+        background_radius = 12.0
+        center_password_text = false
+        input_opacity = 1.0
+        input_radius = 6.0
+        layout = "regular"
+        show_caps_lock = true
+        show_keyboard_layout = true
+        show_login_button = true
+        show_media = true
+        show_password_reveal = true
+        show_session_buttons = true
+        show_unlock_hint = true
+        show_weather = true
 
 [nightlight]
 force = true
@@ -191,11 +195,11 @@ position = "bottom_right"
 [osd]
 position = "bottom_right"
 
-[osd.kinds]
-media = false
+    [osd.kinds]
+    media = false
 
 [plugin_settings."woxQAQ/stats"]
-additional_interfaces = ["waydroid0", "FlClash"]
+additional_interfaces = [ "waydroid0", "FlClash" ]
 details_open_near_click = true
 details_placement = "attached"
 interval_seconds = 1
@@ -206,22 +210,22 @@ magpie_poll_seconds = 5
 magpie_window = "24h"
 
 [plugins]
-enabled = ["woxQAQ/stats", "noctalia/translator"]
+enabled = [ "woxQAQ/stats", "noctalia/translator", "dmopp/nixos-updates", "barrulus/umbriel-shaders" ]
 
-[[plugins.source]]
-kind = "git"
-location = "https://github.com/noctalia-dev/official-plugins"
-name = "official"
+    [[plugins.source]]
+    kind = "git"
+    location = "https://github.com/noctalia-dev/official-plugins"
+    name = "official"
 
-[[plugins.source]]
-kind = "git"
-location = "https://github.com/noctalia-dev/community-plugins"
-name = "community"
+    [[plugins.source]]
+    kind = "git"
+    location = "https://github.com/noctalia-dev/community-plugins"
+    name = "community"
 
-[[plugins.source]]
-kind = "git"
-location = "https://github.com/woxQAQ/noctalia-stats.git"
-name = "noctalia-stats"
+    [[plugins.source]]
+    kind = "git"
+    location = "https://github.com/woxQAQ/noctalia-stats.git"
+    name = "noctalia-stats"
 
 [shell]
 font_family = "Inter Noto Sans SC"
@@ -229,14 +233,14 @@ lang = "zh-Hans"
 niri_overview_type_to_launch_enabled = true
 screen_time_enabled = true
 
-[shell.panel]
-transparency_mode = "glass"
+    [shell.panel]
+    transparency_mode = "glass"
 
-[shell.screen_corners]
-enabled = true
+    [shell.screen_corners]
+    enabled = true
 
-[shell.screenshot]
-directory = "/home/woxQAQ/Pictures/Screenshots"
+    [shell.screenshot]
+    directory = "/home/woxQAQ/Pictures/Screenshots"
 
 [theme]
 builtin = "Catppuccin"
@@ -246,35 +250,25 @@ source = "builtin"
 sync_color_scheme = true
 wallpaper_scheme = "m3-content"
 
-[theme.templates]
-builtin_ids = ["gtk3", "gtk4", "ghostty", "kcolorscheme", "niri", "qt"]
-community_ids = [
-  "antigravity",
-  "pi-agent",
-  "zed",
-  "steam",
-  "fastfetch",
-  "glow",
-  "lazygit",
-  "starship",
-  "yazi",
-]
+    [theme.templates]
+    builtin_ids = [ "gtk3", "gtk4", "ghostty", "helix", "kcolorscheme", "qt", "umbriel" ]
+    community_ids = [ "antigravity", "pi-agent", "zed", "steam", "fastfetch", "glow", "lazygit", "starship", "yazi" ]
 
 [wallpaper]
 directory = "/home/woxQAQ/Pictures/Wallpapers"
 fill_mode = "center"
 
-[wallpaper.default]
-path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-k8rx7q (1).png"
+    [wallpaper.default]
+    path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-k8rx7q (1).png"
 
-[wallpaper.last]
-path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-k8rx7q (1).png"
+    [wallpaper.last]
+    path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-k8rx7q (1).png"
 
-[wallpaper.monitors.DP-3]
-path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-k8rx7q (1).png"
+    [wallpaper.monitors.DP-3]
+    path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-k8rx7q (1).png"
 
-[wallpaper.monitors.HDMI-A-2]
-path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-k8rx7q (1).png"
+    [wallpaper.monitors.HDMI-A-2]
+    path = "/home/woxQAQ/Pictures/Wallpapers/wallhaven-k8rx7q (1).png"
 
 [widget.brightness]
 show_when_unavailable = true
@@ -314,6 +308,9 @@ type = "woxQAQ/stats:network"
 
 [widget.ram]
 stat = "ram_pct"
+
+[widget.shaders-bar]
+type = "barrulus/umbriel-shaders:shaders-bar"
 
 [widget.workspaces]
 active_pill_size = 2.0

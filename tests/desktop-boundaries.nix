@@ -7,6 +7,7 @@ let
       noctalia = false;
       hyprland = false;
       niri = false;
+      umbriel = false;
       session = false;
     };
     niri = {
@@ -14,6 +15,15 @@ let
       noctalia = true;
       hyprland = false;
       niri = true;
+      umbriel = false;
+      session = true;
+    };
+    umbriel = {
+      environment = "umbriel";
+      noctalia = true;
+      hyprland = false;
+      niri = false;
+      umbriel = true;
       session = true;
     };
     hyprland = {
@@ -21,6 +31,7 @@ let
       noctalia = false;
       hyprland = true;
       niri = false;
+      umbriel = false;
       session = true;
     };
     none = {
@@ -28,6 +39,7 @@ let
       noctalia = false;
       hyprland = false;
       niri = false;
+      umbriel = false;
       session = false;
     };
   };
@@ -46,6 +58,11 @@ let
           (lib.mkIf (expected.environment == "niri") {
             # config.kdl includes ./niri-hardware.kdl, which is host-specific.
             home-manager.users.woxQAQ.xdg.configFile."niri/niri-hardware.kdl".text = "";
+          })
+          (lib.mkIf (expected.environment == "umbriel") {
+            # config.toml includes umbriel-hardware.toml, which is host-specific.
+            home-manager.users.woxQAQ.xdg.configFile."umbriel/umbriel-hardware.toml".text =
+              "";
           })
         ];
       };
@@ -78,6 +95,9 @@ let
         session = home.home.file ? ".wayland-session";
         niriConfig = home.xdg.configFile ? "niri/config.kdl";
         niriPolkit = home.systemd.user.services ? niri-flake-polkit;
+        umbrielSystem = host.config.programs.umbriel.enable;
+        umbrielConfig = home.xdg.configFile ? "umbriel/config.toml";
+        umbrielPolkit = home.systemd.user.services ? umbriel-polkit;
         qt5 = qtPalette home.qt.qt5ctSettings;
         qt6 = qtPalette home.qt.qt6ctSettings;
       };
@@ -91,6 +111,9 @@ let
         mako = expected.hyprland;
         niriConfig = expected.niri;
         niriPolkit = expected.niri;
+        umbrielSystem = expected.umbriel;
+        umbrielConfig = expected.umbriel;
+        umbrielPolkit = expected.umbriel;
         qt5 = expectedPalette "qt5ct";
         qt6 = expectedPalette "qt6ct";
       };

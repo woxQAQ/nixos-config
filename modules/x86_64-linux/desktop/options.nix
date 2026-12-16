@@ -21,6 +21,7 @@ with lib;
           "hyprland"
           "gnome"
           "niri"
+          "umbriel"
         ]
       );
       default = "hyprland";

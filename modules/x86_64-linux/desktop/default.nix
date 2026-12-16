@@ -11,5 +11,6 @@
     ./packages.nix
     ./security.nix
     ./niri.nix
+    ./umbriel.nix
   ];
 }

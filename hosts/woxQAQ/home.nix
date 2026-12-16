@@ -77,6 +77,10 @@
     mylib.mkMutable dotfilesDir config
       ./configs/niri-hardware.kdl;
 
+  xdg.configFile."umbriel/umbriel-hardware.toml".source =
+    mylib.mkMutable dotfilesDir config
+      ./configs/umbriel-hardware.toml;
+
   # Noctalia v5 writes GUI-managed state to settings.toml; it follows the
   # symlink and writes through to this repo file, like v4's settings.json.
   home.file.".local/state/noctalia/settings.toml".source =

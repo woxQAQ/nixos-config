@@ -21,7 +21,7 @@ in
           ../modules/x86_64-linux/desktop
           {
             modules.desktop = {
-              environment = "niri";
+              environment = "umbriel";
               fcitx5.enable = true;
               game.enable = true;
               game.maa.enable = false;

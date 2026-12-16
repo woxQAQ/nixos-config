@@ -8,7 +8,7 @@
 }:
 let
   _env = config.modules.desktop.environment;
-  iswayland = _env == "hyprland" || _env == "niri";
+  iswayland = _env == "hyprland" || _env == "niri" || _env == "umbriel";
   useNoctalia = lib.attrByPath [
     "home-manager"
     "users"
@@ -16,7 +16,7 @@ let
     "programs"
     "noctalia"
     "enable"
-  ] (_env == "niri") config;
+  ] (_env == "niri" || _env == "umbriel") config;
 in
 {
   imports = [

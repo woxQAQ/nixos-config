@@ -19,6 +19,7 @@ in
       GNOME = termDesktop ++ [
         "org.gnome.Terminal.desktop"
       ];
+      Umbriel = termDesktop;
       niri = termDesktop;
       default = termDesktop;
     };
@@ -49,6 +50,13 @@ in
       niri = {
         "org.freedesktop.impl.portal.ScreenCast" = "wlr";
         "org.freedesktop.impl.portal.Clipboard" = "gnome";
+      };
+      umbriel = {
+        default = [
+          "umbriel"
+          "gtk"
+        ];
+        "org.freedesktop.impl.portal.Clipboard" = [ "gnome" ];
       };
     };
   };

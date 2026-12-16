@@ -40,6 +40,7 @@ Set via `modules.desktop.environment` in host output:
 
 - `hyprland` (default) - Wayland compositor
 - `niri` - Scrollable-tiling Wayland
+- `umbriel` - Multi-layout Wayland compositor (Noctalia ecosystem)
 - `gnome` - GNOME desktop
 
 Desktop configs live in `home/nixos/desktop/{environment}/`.

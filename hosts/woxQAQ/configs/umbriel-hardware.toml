@@ -1,0 +1,18 @@
+[output.HDMI-A-2]
+mode = "1920x1080@144.000"
+position = [0, 0]
+scale = 1.25
+transform = "normal"
+
+[output.DP-4]
+mode = "2560x1440@179.998"
+position = [1536, 0]
+scale = 1.25
+transform = "normal"
+focus_at_startup = true
+
+[output.DP-3]
+mode = "2560x1440@144.000"
+position = [3584, 0]
+scale = 1.25
+transform = "normal"

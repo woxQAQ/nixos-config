@@ -1,0 +1,66 @@
+[include]
+files = [
+  "windowrules.toml",
+  "keybind.toml",
+  "umbriel-hardware.toml",
+  "effects/border/pulse/effect.toml",
+  "effects/cursor/trail/effect.toml",
+]
+
+[include.optional]
+files = ["noctalia-shaders.toml", "noctalia.toml"]
+
+[general]
+autostart = ["noctalia"]
+show_cheatsheet = false
+xwayland_native_resolution = true
+xwayland_primary_output = "DP-4"
+
+[appearance]
+prefer_no_csd = true
+border_width = 4
+corner_radius = 8
+
+[appearance.blur]
+radius = 3
+
+[appearance.shadow]
+enabled = true
+softness = 40
+offset_x = 0
+offset_y = 5
+
+[input.keyboard]
+numlock_toggle = true
+
+[input.touchpad]
+disable_while_typing = true
+natural_scroll = true
+
+[input.mouse]
+accel_profile = "flat"
+sensitivity = -0.5
+
+[input.cursor]
+theme = "Bibata-Modern-Ice"
+size = 28
+
+[input.focus]
+follows_mouse = "sloppy"
+follows_mouse_max_scroll = 0.0
+
+[layout]
+mode = "scrolling"
+gap = 10
+extent_presets = [0.33333, 0.5, 0.66667]
+
+[layout.scrolling]
+default_extent_fraction = 0.5
+center_focused = "never"
+
+[effects]
+border = "pulse"
+cursor = "trail"
+
+[animation.windows_drag]
+physics = true

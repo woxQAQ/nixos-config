@@ -7,6 +7,7 @@
     ./input-remapper.nix
     ./niri
     ./noctalia
+    ./umbriel
     # keep-sorted end
   ];
 }
