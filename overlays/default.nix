@@ -1,5 +1,59 @@
 { inputs, ... }:
 let
+  t3codePackages =
+    pkgs:
+    let
+      platform = pkgs.stdenv.hostPlatform;
+      upstream = inputs.t3code.packages.${platform.system};
+      t3code-unwrapped = upstream.t3code-unwrapped.overrideAttrs (old: {
+        # pnpm leaves an empty clone cache on macOS. Its tar entry changes
+        # the shared pnpmDeps hash even though the package files match.
+        pnpmDeps = old.pnpmDeps.overrideAttrs (deps: {
+          preFixup = (deps.preFixup or "") + ''
+            if [ -d "$storePath/v11/dir-clone-cache" ]; then
+              rmdir "$storePath/v11/dir-clone-cache"
+            fi
+          '';
+        });
+
+        # The desktop build treats Swift compilation as optional. Require
+        # the helper at the path used by packaged Electron apps.
+        nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.swiftc ];
+        postInstall = (old.postInstall or "") + ''
+          install -Dm755 native/apple-speech/build/${platform.node.arch}/t3-apple-speech \
+            "$desktop/Applications/${old.passthru.appName}.app/Contents/Resources/apple-speech/t3-apple-speech"
+        '';
+      });
+
+      wrapper = upstream.t3code.override { inherit t3code-unwrapped; };
+      t3code = wrapper.overrideAttrs (old: {
+        postInstall = ''
+          # Restore stdenv's glob handling before the multiple-output fixup.
+          shopt -s nullglob
+
+          # The launcher always executes Electron in this store bundle, even
+          # after Home Manager copies the app. Electron traps on startup if
+          # Frameworks resolves into a different app bundle.
+          frameworks="$targetApp/Contents/Frameworks"
+          if [[ -L "$frameworks" ]]; then
+            unlink "$frameworks"
+            cp -R "$sourceApp/Contents/Frameworks" "$frameworks"
+          fi
+          for helper in "$frameworks"/*.app/Contents/MacOS/*; do
+            test -x "$helper"
+          done
+        ''
+        + (old.postInstall or "");
+      });
+    in
+    if platform.isDarwin then
+      {
+        inherit t3code t3code-unwrapped;
+        t3code-desktop = upstream.t3code-desktop.override { inherit t3code; };
+      }
+    else
+      upstream;
+
   mkNixpkgs =
     nixpkgs: system:
     import nixpkgs {
@@ -13,6 +67,17 @@ in
     stable = mkNixpkgs inputs.nixpkgs-stable prev.stdenv.hostPlatform.system;
     unstable = mkNixpkgs inputs.nixpkgs-unstable prev.stdenv.hostPlatform.system;
   };
+
+  darwin =
+    _final: prev:
+    prev.lib.optionalAttrs prev.stdenv.hostPlatform.isDarwin {
+      # Outside a Swift stdenv, swiftc needs the SDK and standard library
+      # link stubs explicitly. Keep the SDK local to the compiler process.
+      swiftc = prev.writeShellScriptBin "swiftc" ''
+        export SDKROOT=${prev.apple-sdk_26.sdkroot}
+        exec ${prev.swift}/bin/swiftc -L${prev.swiftPackages.stdlib.dev}/lib "$@"
+      '';
+    };
 
   modifications = final: prev: {
     helix =
@@ -100,31 +165,11 @@ in
     removemacai = prev.callPackage ../pkg/removemacai { };
     yozai-font = prev.callPackage ../pkg/yozai-font { };
     resource-han-rounded = prev.callPackage ../pkg/resource-han-rounded { };
-    # fetchPnpmDeps (fetcherVersion = 4) produces a different reproducible hash
-    # on aarch64-darwin than on x86_64-linux for the pinned t3code rev.
-    t3code-unwrapped =
-      let
-        unwrapped =
-          inputs.t3code.packages.${prev.stdenv.hostPlatform.system}.t3code-unwrapped;
-      in
-      if prev.stdenv.hostPlatform.isDarwin then
-        unwrapped.overrideAttrs (old: {
-          pnpmDeps = old.pnpmDeps.overrideAttrs {
-            outputHash = "sha256-I6ZxEp3DFggj07Pcwak/+RkfUhu9HI8VRB4c5NtKlAU=";
-          };
-        })
-      else
-        unwrapped;
-    t3code =
-      inputs.t3code.packages.${prev.stdenv.hostPlatform.system}.t3code.override
-        {
-          inherit (final) t3code-unwrapped;
-        };
-    t3code-desktop =
-      inputs.t3code.packages.${prev.stdenv.hostPlatform.system}.t3code-desktop.override
-        {
-          inherit (final) t3code;
-        };
+    inherit (t3codePackages final)
+      t3code
+      t3code-desktop
+      t3code-unwrapped
+      ;
     winc = prev.callPackage ../pkg/winc { };
     zed-editor-bin = prev.callPackage ../pkg/zed-editor-bin { };
   };
