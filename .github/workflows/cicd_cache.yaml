@@ -85,7 +85,9 @@ jobs:
         uses: cachix/cachix-action@v16
         with:
           name: woxqaq
-          authToken: "${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.CACHIX_AUTH_TOKEN || '' }}"
+          # Disable watch-store so build-time-only inputs (e.g. the 2.2 GiB
+          # t3code-pnpm-deps tarball) are not pushed to Cachix.
+          skipPush: true
       - name: Build source packages
         env:
           NIX_SYSTEM: ${{ matrix.system }}
@@ -116,4 +118,26 @@ jobs:
                 targets+=(".#packages.${NIX_SYSTEM}.${package}") ;;
             esac
           done <<< "$package_names"
+          paths_file="${RUNNER_TEMP}/cachix-paths.txt"
+          : > "$paths_file"
+          set +e
           nix build --no-link --keep-going "${nix_flags[@]}" "${targets[@]}"
+          build_status=$?
+          set -e
+          for target in "${targets[@]}"; do
+            if out_paths=$(nix path-info --offline "${nix_flags[@]}" "$target" 2>/dev/null); then
+              printf '%s\n' "$out_paths" >> "$paths_file"
+            fi
+          done
+          exit "$build_status"
+      - name: Push runtime closures to Cachix
+        if: (success() || failure()) && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: |
+          paths_file="${RUNNER_TEMP}/cachix-paths.txt"
+          if [[ ! -s "$paths_file" ]]; then
+            echo "No built store paths to push."
+            exit 0
+          fi
+          cachix push woxqaq < "$paths_file"

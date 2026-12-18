@@ -9,6 +9,9 @@ blur_popups = true
 match.namespace = "^noctalia-(notification|dock|panel|attached-panel|osd|window-switcher)$"
 blur_optimized = false
 
+[[window_rule]]
+match.app_id = "com.mitchellh.ghostty"
+default_maximize = true
 # Noctalia & Umbriel portal dialogs
 [[window_rule]]
 match.app_id = "^dev\\.noctalia\\.Noctalia$"
