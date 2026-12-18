@@ -37,7 +37,6 @@
       obsidian
       raft-desktop
       removemacai
-      swiftc
       winc
     ];
   };

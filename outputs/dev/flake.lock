@@ -597,17 +597,17 @@
     },
     "nixpkgs-flutter": {
       "locked": {
-        "lastModified": 1795206184,
-        "narHash": "sha256-oQQ6cEDZXsnvR45ZDrFzR9/5lAAKoEO3oxOqOCecqE4=",
+        "lastModified": 1797114510,
+        "narHash": "sha256-HP6tfBcWUV5az179SR6fhdIQY+RLzvBHYAN33oWTlBw=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "a1e3e2dc037d7fdc907e3f08675e17c37b9ef1e9",
+        "rev": "a60df1921423a251f84dc025f63f47759067c949",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "a1e3e2dc037d7fdc907e3f08675e17c37b9ef1e9",
+        "rev": "a60df1921423a251f84dc025f63f47759067c949",
         "type": "github"
       }
     },
@@ -1008,11 +1008,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797421071,
-        "narHash": "sha256-13WpQM/bnVJJ4dMs9pxgm12DR4b6LPtmwGd+WT0fSNE=",
+        "lastModified": 1797616762,
+        "narHash": "sha256-csJ/+9TNTYaiMN1IZTUIrsiN+pS1ub0FQwFgbocQXUE=",
         "owner": "woxQAQ",
         "repo": "t3code",
-        "rev": "6d2b6a2460be6c3266e34f5a9cbecdd5135acf95",
+        "rev": "617f0e7dc688eb4c3501fe833ef0299cb201cad3",
         "type": "github"
       },
       "original": {

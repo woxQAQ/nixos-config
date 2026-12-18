@@ -919,11 +919,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797421071,
-        "narHash": "sha256-13WpQM/bnVJJ4dMs9pxgm12DR4b6LPtmwGd+WT0fSNE=",
+        "lastModified": 1797616762,
+        "narHash": "sha256-csJ/+9TNTYaiMN1IZTUIrsiN+pS1ub0FQwFgbocQXUE=",
         "owner": "woxQAQ",
         "repo": "t3code",
-        "rev": "6d2b6a2460be6c3266e34f5a9cbecdd5135acf95",
+        "rev": "617f0e7dc688eb4c3501fe833ef0299cb201cad3",
         "type": "github"
       },
       "original": {
