@@ -50,6 +50,7 @@
     # n8n
     insomnia
     # notepad-next
+    foliate
 
     pamixer
     go-musicfox
