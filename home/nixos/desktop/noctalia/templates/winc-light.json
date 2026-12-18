@@ -1,0 +1,60 @@
+{
+  "name": "Noctalia Light",
+  "base": "winc-day",
+  "dark": false,
+  "tintedTab": true,
+  "colors": {
+    "frame": "{{ colors.surface_container_low.light.hex }}",
+    "card": "{{ colors.surface.light.hex }}",
+    "popup": "{{ colors.surface_bright.light.hex | lighten 2 }}",
+    "text": "{{ colors.on_surface.light.hex }}",
+    "textMuted": "{{ colors.on_surface_variant.light.hex }}",
+    "textDim": "{{ colors.outline.light.hex }}",
+    "accent": "{{ colors.primary.light.hex }}",
+    "accentFill": "{{ colors.primary.light.hex }}",
+    "selection": "{{ colors.primary.light.hex | set_lightness 86 | desaturate 15 }}",
+    "error": "{{ colors.error.light.hex }}",
+    "warning": "{{ colors.terminal_normal_yellow.light.hex }}",
+    "gutter": {
+      "normal": "{{ colors.outline.light.hex }}",
+      "current": "{{ colors.primary.light.hex }}"
+    },
+    "git": {
+      "modified": "{{ colors.terminal_normal_blue.light.hex }}",
+      "added": "{{ colors.terminal_normal_green.light.hex }}",
+      "deleted": "{{ colors.error.light.hex }}",
+      "conflict": "{{ colors.terminal_normal_magenta.light.hex }}",
+      "untracked": "{{ colors.terminal_normal_cyan.light.hex }}"
+    },
+    "syntax": {
+      "text": "{{ colors.on_surface.light.hex }}",
+      "keyword": "{{ colors.primary.light.hex }}",
+      "type": "{{ colors.terminal_normal_yellow.light.hex }}",
+      "string": "{{ colors.terminal_normal_green.light.hex }}",
+      "number": "{{ colors.secondary.light.hex }}",
+      "comment": "{{ colors.outline.light.hex }}",
+      "function": "{{ colors.terminal_normal_blue.light.hex }}",
+      "decorator": "{{ colors.terminal_normal_magenta.light.hex }}",
+      "property": "{{ colors.terminal_normal_cyan.light.hex }}",
+      "interpolation": "{{ colors.error.light.hex }}"
+    },
+    "ansi": {
+      "black": "{{ colors.terminal_normal_black.light.hex }}",
+      "red": "{{ colors.terminal_normal_red.light.hex }}",
+      "green": "{{ colors.terminal_normal_green.light.hex }}",
+      "yellow": "{{ colors.terminal_normal_yellow.light.hex }}",
+      "blue": "{{ colors.terminal_normal_blue.light.hex }}",
+      "magenta": "{{ colors.terminal_normal_magenta.light.hex }}",
+      "cyan": "{{ colors.terminal_normal_cyan.light.hex }}",
+      "white": "{{ colors.terminal_normal_white.light.hex }}",
+      "brightBlack": "{{ colors.terminal_bright_black.light.hex }}",
+      "brightRed": "{{ colors.terminal_bright_red.light.hex }}",
+      "brightGreen": "{{ colors.terminal_bright_green.light.hex }}",
+      "brightYellow": "{{ colors.terminal_bright_yellow.light.hex }}",
+      "brightBlue": "{{ colors.terminal_bright_blue.light.hex }}",
+      "brightMagenta": "{{ colors.terminal_bright_magenta.light.hex }}",
+      "brightCyan": "{{ colors.terminal_bright_cyan.light.hex }}",
+      "brightWhite": "{{ colors.terminal_bright_white.light.hex }}"
+    }
+  }
+}
