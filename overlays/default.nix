@@ -100,11 +100,31 @@ in
     removemacai = prev.callPackage ../pkg/removemacai { };
     yozai-font = prev.callPackage ../pkg/yozai-font { };
     resource-han-rounded = prev.callPackage ../pkg/resource-han-rounded { };
-    inherit (inputs.t3code.packages.${prev.stdenv.hostPlatform.system})
-      t3code
-      t3code-desktop
-      t3code-unwrapped
-      ;
+    # fetchPnpmDeps (fetcherVersion = 4) produces a different reproducible hash
+    # on aarch64-darwin than on x86_64-linux for the pinned t3code rev.
+    t3code-unwrapped =
+      let
+        unwrapped =
+          inputs.t3code.packages.${prev.stdenv.hostPlatform.system}.t3code-unwrapped;
+      in
+      if prev.stdenv.hostPlatform.isDarwin then
+        unwrapped.overrideAttrs (old: {
+          pnpmDeps = old.pnpmDeps.overrideAttrs {
+            outputHash = "sha256-I6ZxEp3DFggj07Pcwak/+RkfUhu9HI8VRB4c5NtKlAU=";
+          };
+        })
+      else
+        unwrapped;
+    t3code =
+      inputs.t3code.packages.${prev.stdenv.hostPlatform.system}.t3code.override
+        {
+          inherit (final) t3code-unwrapped;
+        };
+    t3code-desktop =
+      inputs.t3code.packages.${prev.stdenv.hostPlatform.system}.t3code-desktop.override
+        {
+          inherit (final) t3code;
+        };
     winc = prev.callPackage ../pkg/winc { };
     zed-editor-bin = prev.callPackage ../pkg/zed-editor-bin { };
   };

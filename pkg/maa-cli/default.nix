@@ -7,6 +7,7 @@
   makeWrapper,
   pkg-config,
   openssl,
+  libgit2,
   maa-assistant-arknights,
   android-tools,
   git,
@@ -32,7 +33,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     pkg-config
   ];
 
-  buildInputs = [ openssl ];
+  buildInputs = [
+    openssl
+    libgit2
+  ];
 
   # Skip the self/core installers: core and CLI both come from nix.
   # https://github.com/MaaAssistantArknights/maa-cli/pull/126

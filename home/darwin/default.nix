@@ -4,9 +4,26 @@
   lib,
   config,
   osConfig,
-  fastest-pkg,
+  nixpkgs-fast,
   ...
 }:
+let
+  # nixpkgs-darwin's zotero 10.0.4 uses Firefox ESR 153, which Zotero cannot
+  # consume; nixpkgs-fast ships 10.0.9 against Firefox ESR 140, which reached
+  # EOL on 2026-10-13. Scope the insecure-package allowance strictly to zotero.
+  inherit
+    (import nixpkgs-fast {
+      inherit (pkgs.stdenv.hostPlatform) system;
+      config = {
+        allowUnfree = true;
+        permittedInsecurePackages = [
+          "firefox-esr-140-bin-unwrapped-140.17.0esr"
+        ];
+      };
+    })
+    zotero
+    ;
+in
 {
   imports = [
     ./aerospace
@@ -18,12 +35,10 @@
     stateVersion = "26.05";
     packages = with pkgs; [
       # keep-sorted start
-      # nixpkgs-unstable's zotero 10.0.4 is pinned to Firefox ESR 153, which Zotero
-      # cannot consume; nixpkgs-fast still ships 10.0.1 against Firefox ESR 140.
-      fastest-pkg.zotero
       iina
       localsend
       maccy
+      zotero
       # keep-sorted end
     ];
   };
