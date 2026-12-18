@@ -64,3 +64,8 @@ cursor = "trail"
 
 [animation.windows_drag]
 physics = true
+
+[hot_corners.top_left]
+enabled = true
+delay_ms = 0
+action = "overview-toggle"

@@ -79,14 +79,6 @@ reserve_space = false
 show_dots = true
 smart_auto_hide = true
 
-[hot_corners]
-delay_ms = 150
-enabled = true
-
-[hot_corners.top_left]
-action = "command"
-command = "umbriel msg overview-toggle"
-
 [location]
 address = "Quanzhou"
 latitude = 24.874099999999999
