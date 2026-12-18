@@ -59,6 +59,7 @@
     leetgo
     winc
     magpie
+    raft-desktop
     obsidian
     bitwarden-desktop
 

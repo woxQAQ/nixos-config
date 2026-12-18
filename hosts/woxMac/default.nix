@@ -35,6 +35,7 @@
       cc-switch
       mole-cleaner
       obsidian
+      raft-desktop
       removemacai
     ];
   };

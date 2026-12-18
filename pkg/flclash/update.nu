@@ -37,7 +37,7 @@ def apply-update [row: record] {
     if $version !~ '^\d+(\.\d+)*$' { error make {msg: 'Invalid FlClash version'} }
     let args = [
         --url
-        https://github.com/chen08209/FlClash
+        https://github.com/concord-net/FlClash
         --rev
         $"v($version)"
         --fetch-submodules
@@ -55,7 +55,7 @@ def apply-update [row: record] {
         }
     })
     if $fetched.exit_code != 0 { error make {msg: $fetched.stderr} }
-    let hash = $fetched.stdout | from json | get hash
+    let checkout = $fetched.stdout | from json
     let source = (open --raw $package_file)
     let old = (
         $source
@@ -66,13 +66,14 @@ def apply-update [row: record] {
     let revised = (
         replace-once $source $'version = "($row.current)";' $'version = "($version)";'
     )
-    replace-once $revised $old $hash | save --raw --force $package_file
+    replace-once $revised $old $checkout.hash | save --raw --force $package_file
 
-    refresh-hash 'core.goModules' '(?P<assignment>vendorHash = "sha256-[^"]+";)'
+    refresh-hash 'tsnet.goModules' '(?P<assignment>vendorHash = "sha256-[^"]+";)'
+    refresh-hash coreCargoDeps '(?P<assignment>cargoRoot = "concord";\s+hash = "sha256-[^"]+";)'
     refresh-hash cargoDeps '(?P<assignment>cargoRoot = "plugins/rust_api/rust";\s+hash = "sha256-[^"]+";)'
     refresh-hash helperCargoDeps '(?P<assignment>cargoRoot = "services/helper";\s+hash = "sha256-[^"]+";)'
 
-    http get --raw --max-time 30sec $"https://raw.githubusercontent.com/chen08209/FlClash/v($version)/pubspec.lock"
+    open --raw ($checkout.path | path join pubspec.lock)
     | from yaml
     | to json
     | save --raw --force ($package_dir | path join pubspec.lock.json)

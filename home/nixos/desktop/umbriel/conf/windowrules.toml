@@ -1,12 +1,12 @@
 # Noctalia shell layer blur
 [[layer_rule]]
-match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^\"]*)$"
+match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd|window-switcher|desktop-widget-[^\"]*)$"
 blur = true
 blur_ignore_alpha = 0.4
 blur_popups = true
 
 [[layer_rule]]
-match.namespace = "^noctalia-(notification|dock|panel|attached-panel|osd)$"
+match.namespace = "^noctalia-(notification|dock|panel|attached-panel|osd|window-switcher)$"
 blur_optimized = false
 
 # Noctalia & Umbriel portal dialogs

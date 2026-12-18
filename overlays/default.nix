@@ -49,10 +49,8 @@ in
     delta-bin = prev.callPackage ../pkg/delta-bin { };
     # On Darwin, repackage the official signed macOS DMG; on Linux, build from
     # source (vendored from nixpkgs after upstream dropped flclash).
-    # FlClash >= 0.9.4 needs Flutter >= 3.50; take flutter350 from the pinned
-    # nixpkgs-flutter input until the main nixpkgs ships it. The GTK stack
-    # comes from the same nixpkgs instance so the app and the rust_api
-    # plugin's -sys crates link one consistent glib/gtk3.
+    # Keep Flutter, GTK, and Dart FFI on one package set. Loading two
+    # SQLite builds in the same process crashes sqlite3_initialize.
     flclash-bin = prev.callPackage ../pkg/flclash-bin { };
     flclash =
       if prev.stdenv.hostPlatform.isDarwin then
@@ -64,6 +62,7 @@ in
         prev.callPackage ../pkg/flclash {
           inherit (flutterPkgs)
             flutter350
+            sqlite
             glib
             gtk3
             keybinder3
@@ -95,6 +94,9 @@ in
       obelisk-cli = inputs.obelisk.packages.${prev.stdenv.hostPlatform.system}.cli;
     };
     otelcol = prev.callPackage ../pkg/otelcol { };
+    raft-desktop = prev.callPackage ../pkg/raft-desktop {
+      pi = inputs.llm-agents.packages.${prev.stdenv.hostPlatform.system}.pi or null;
+    };
     removemacai = prev.callPackage ../pkg/removemacai { };
     yozai-font = prev.callPackage ../pkg/yozai-font { };
     resource-han-rounded = prev.callPackage ../pkg/resource-han-rounded { };

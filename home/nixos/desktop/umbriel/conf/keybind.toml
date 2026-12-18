@@ -20,6 +20,8 @@
 "XF86MonBrightnessDown" = { action = "spawn noctalia msg brightness-down current 10%", allow_when_locked = true }
 
 # Overview & window lifecycle
+"Alt+Tab" = "spawn noctalia msg window-switcher hold"
+"Alt+Shift+Tab" = "spawn noctalia msg window-switcher hold"
 "Mod+O" = { action = "overview-toggle", repeat = false }
 "Mod+Shift+O" = { action = "overview-toggle spread", repeat = false }
 "Mod+Q" = { action = "window-close", repeat = false }

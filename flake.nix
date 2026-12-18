@@ -60,9 +60,9 @@
       url = "github:nixos/nixpkgs/nixpkgs-unstable";
     };
 
-    # FlClash >= 0.9.4 requires Flutter 3.50, which has not reached
-    # nixpkgs-unstable yet; drop this once the main nixpkgs ships flutter350.
-    nixpkgs-flutter.url = "github:NixOS/nixpkgs/a1e3e2dc037d7fdc907e3f08675e17c37b9ef1e9";
+    # FlClash 0.9.6 needs Flutter >= 3.50.2. Dart 3.14.0 in 3.50.1
+    # crashes during AOT compilation of _SetupConfigApplier.apply.
+    nixpkgs-flutter.url = "github:NixOS/nixpkgs/a60df1921423a251f84dc025f63f47759067c949";
 
     nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-25.05";
 

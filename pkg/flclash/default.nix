@@ -3,6 +3,7 @@
   fetchFromGitHub,
   flutter350,
   glib,
+  sqlite,
   gtk3,
   keybinder3,
   libayatana-appindicator,
@@ -10,10 +11,12 @@
   buildGoModule,
   go_1_27,
   runCommand,
-  rustPlatform,
+  rustPackages_1_100,
   writeShellScriptBin,
-  cargo,
-  rustc,
+  cmake,
+  gitMinimal,
+  perl,
+  stdenv,
   makeDesktopItem,
   copyDesktopItems,
   autoPatchelfHook,
@@ -21,10 +24,11 @@
 
 let
   pname = "flclash";
-  version = "0.9.5";
+  version = "0.9.6";
+  inherit (rustPackages_1_100) rustPlatform cargo rustc;
 
   src = fetchFromGitHub {
-    owner = "chen08209";
+    owner = "concord-net";
     repo = "FlClash";
     tag = "v${version}";
     preFetch = ''
@@ -32,7 +36,7 @@ let
       export GIT_CONFIG_KEY_0=url.https://github.com/.insteadOf
       export GIT_CONFIG_VALUE_0=git@github.com:
     '';
-    hash = "sha256-+EBrNQnR4o6LShhN/g3fUQT8Ef6FFJjnuFLwFMGexH0=";
+    hash = "sha256-B7ysVdmzs66Tk16/8LoN5KtKIaG+mVHuAS6Y/hTXQhA=";
     fetchSubmodules = true;
   };
 
@@ -54,9 +58,10 @@ let
       mv "$f.tmp" "$f"
     done
 
-    # The setup hook builds the Core/Helper itself; nix builds them instead.
-    sed -i '/^    setup:$/,/build_assets/ s/build_assets: true/build_assets: false/' \
-      $out/pubspec.yaml
+    # Use the Nix-built Core/Helper and system SQLite in the offline build.
+    substituteInPlace $out/pubspec.yaml \
+      --replace-fail $'    setup:\n      build_assets: true' \
+        $'    setup:\n      build_assets: false\n    sqlite3:\n      source: system'
 
     # `final` on named parameters exceeds the package's language version
     # (pubspec sdk floor is 3.10); drop the modifier.
@@ -66,8 +71,8 @@ let
   '';
 
   meta = {
-    description = "Proxy client based on ClashMeta, simple and easy to use";
-    homepage = "https://github.com/chen08209/FlClash";
+    description = "Proxy client based on Concord, simple and easy to use";
+    homepage = "https://github.com/concord-net/FlClash";
     license = with lib.licenses; [ gpl3Plus ];
     maintainers = [ ];
   };
@@ -76,7 +81,7 @@ let
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit pname version src;
     cargoRoot = "plugins/rust_api/rust";
-    hash = "sha256-PbZtKbvjgfQSbIuPO43SBsD7BeLWa2dlB4DdDaz6G7I=";
+    hash = "sha256-iF5+azB7pNnuaK3ZvollWsU6PEfkEo0RUTn+eq1gH6c=";
   };
 
   # Upstream's setup build hook also builds FlClashHelperService: a Rust
@@ -84,7 +89,7 @@ let
   helperCargoDeps = rustPlatform.fetchCargoVendor {
     inherit pname version src;
     cargoRoot = "services/helper";
-    hash = "sha256-M7m+rs96S4CkQK/mnJ+5IcHXQKMl3Yp2bovdpwc+Nn4=";
+    hash = "sha256-UVSdSOK8+Yfttp7OK1IXB8XuMyx3+HdhOXBdlz6nffs=";
   };
 
   helper = rustPlatform.buildRustPackage {
@@ -113,7 +118,7 @@ let
   rustupShim = writeShellScriptBin "rustup" ''
     case "$1" in
       show)
-        echo "1.99.0-x86_64-unknown-linux-gnu (default)"
+        echo "${rustc.version}-${stdenv.hostPlatform.rust.rustcTarget} (default)"
         ;;
       run)
         shift 2
@@ -126,28 +131,76 @@ let
     esac
   '';
 
-  # Core requires go >= 1.27 while pinned nixpkgs defaults to go 1.26.
-  core = (buildGoModule.override { go = go_1_27; }) {
-    pname = "core";
-    inherit version src meta;
-
-    modRoot = "core";
-
-    vendorHash = "sha256-UqV876KJcvr4xCdo2SktvGdNaj0v9YgADPWV6Pu22aQ=";
-
-    env.CGO_ENABLED = 0;
+  # Concord loads the Tailscale library beside its executable. Build it
+  # separately so Go dependencies can be vendored before the offline build.
+  tsnet = (buildGoModule.override { go = go_1_27; }) {
+    pname = "flclash-tsnet";
+    inherit version src;
+    modRoot = "concord/crates/tsnet/go";
+    vendorHash = "sha256-2W893GAgI+5rIuS+hetBhY9vzkMVoRgl67eAbywpE00=";
 
     buildPhase = ''
       runHook preBuild
-
-      mkdir -p $out/bin
-      go build -ldflags="-w -s" -tags=with_gvisor -o $out/bin/FlClashCore ./cmd/core
-
+      go build -buildmode=c-shared -buildvcs=false -ldflags="-s -w -buildid=" \
+        -tags="$(paste -sd, omit-tags.txt)" -o libconcord_tsnet.so .
       runHook postBuild
     '';
+
+    doCheck = false;
+
+    installPhase = ''
+      install -Dm755 libconcord_tsnet.so $out/lib/libconcord_tsnet.so
+    '';
+  };
+
+  coreCargoDeps = rustPlatform.fetchCargoVendor {
+    inherit pname version src;
+    cargoRoot = "concord";
+    hash = "sha256-3ZfAajPjzuE/MSh6f+NmDbclInLVYMdppEs8oF7A1B8=";
+  };
+
+  core = rustPlatform.buildRustPackage {
+    pname = "flclash-core";
+    inherit version src meta;
+    sourceRoot = "source/concord";
+    cargoDeps = coreCargoDeps;
+    cargoBuildFlags = [
+      "-p"
+      "concord-desktop"
+    ];
+    nativeBuildInputs = [
+      cmake
+      gitMinimal
+      perl
+      rustPlatform.bindgenHook
+    ];
+    dontUseCmakeConfigure = true;
+
+    preBuild = ''
+      # Build AWS-LC with Concord's .cargo/config.toml settings.
+      unset AWS_LC_SYS_USE_SYSTEM
+      export CONCORD_TSNET_SHA256="$(sha256sum ${tsnet}/lib/libconcord_tsnet.so | cut -d ' ' -f 1)"
+    '';
+
+    postInstall = ''
+      mv $out/bin/concord $out/bin/FlClashCore
+    '';
+
+    doCheck = false;
+  };
+
+  # Keep the SDK used for Dart package resolution on Linux too, otherwise
+  # the Flutter builder also downloads the Android and web engines.
+  buildFlutterApplication = flutter350.buildFlutterApplication.override {
+    flutter = flutter350.override {
+      supportedTargetFlutterPlatforms = [
+        "universal"
+        "linux"
+      ];
+    };
   };
 in
-flutter350.buildFlutterApplication {
+buildFlutterApplication {
   inherit pname version;
   src = srcPatched;
 
@@ -158,9 +211,13 @@ flutter350.buildFlutterApplication {
   # which the nixpkgs source builders expect to patch. Nothing native to
   # build — pass through.
   customSourceBuilders = {
+    # The default builder also fetches SQLCipher, which FlClash doesn't use.
+    sqlite3 = { src, ... }: src;
     sqlcipher_flutter_libs = { src, ... }: src;
     sqlite3_flutter_libs = { src, ... }: src;
   };
+
+  runtimeDependencies = [ sqlite ];
 
   gitHashes = lib.importJSON ./git-hashes.json;
 
@@ -187,7 +244,11 @@ flutter350.buildFlutterApplication {
 
   # Flutter 3.50 keeps the Wayland subsurface's initial buffer scale when the
   # window changes monitors. Prefer XWayland until flutter/flutter#196476 is fixed.
-  extraWrapProgramArgs = "--set GDK_BACKEND x11,wayland";
+  extraWrapProgramArgs = [
+    "--set"
+    "GDK_BACKEND"
+    "x11,wayland"
+  ];
 
   desktopItems = [
     (makeDesktopItem {
@@ -204,19 +265,24 @@ flutter350.buildFlutterApplication {
       keywords = [
         "FlClash"
         "Clash"
-        "ClashMeta"
+        "Concord"
         "Proxy"
       ];
     })
   ];
 
   preBuild = ''
-    mkdir -p libclash/linux
-    cp ${core}/bin/FlClashCore libclash/linux/FlClashCore
-    cp ${helper}/bin/FlClashHelperService libclash/linux/FlClashHelperService
-    printf '{"coreSha256":"%s"}\n' \
+    # CMake reads the artifact set named by current for FLUTTER_TARGET_PLATFORM.
+    artifacts=libclash/linux-${
+      if stdenv.hostPlatform.isAarch64 then "arm64" else "x64"
+    }
+    mkdir -p "$artifacts/bundle"
+    echo bundle > "$artifacts/current"
+    cp ${core}/bin/FlClashCore ${helper}/bin/FlClashHelperService \
+      ${tsnet}/lib/libconcord_tsnet.so "$artifacts/bundle/"
+    printf '{"coreSha256":"%s","files":["FlClashCore","FlClashHelperService","libconcord_tsnet.so","manifest.json"]}\n' \
       "$(sha256sum ${core}/bin/FlClashCore | cut -d ' ' -f 1)" \
-      > libclash/linux/manifest.json
+      > "$artifacts/bundle/manifest.json"
 
     # Offline cargo setup for the rust_api native-assets hook.
     # hooks_runner (pinned by flutter_tools) spawns hooks with a whitelist
@@ -239,25 +305,32 @@ flutter350.buildFlutterApplication {
 
     # The generic installPhase symlinks every top-level bundle file into
     # bin/, and dartFixupHook refuses to wrap non-executables.
-    rm -f $out/bin/manifest.json
+    rm -f $out/bin/manifest.json $out/bin/libconcord_tsnet.so
   '';
 
-  # Dart ffi dlopen (flutter_rust_bridge) resolves librust_api.so through
-  # the RUNPATH of the calling object, which is the engine library, not the
-  # main executable. Let it find the bundle's own lib directory. Appended
-  # via postFixupHooks so it runs after autoPatchelfHook, which registers
-  # itself on the same array and rewrites the RPATH.
-  preFixup = ''
-    addBundleOriginRpath() {
-      patchelf --add-rpath '$ORIGIN' $out/app/flclash/lib/libflutter_linux_gtk.so
-      patchelf --add-rpath '$ORIGIN' $out/app/flclash/lib/libapp.so
-    }
-    postFixupHooks+=(addBundleOriginRpath)
+  # The Helper pins the Core's bytes and the Core pins libconcord_tsnet.so.
+  # Only patch Flutter's executable and plugin libraries.
+  dontAutoPatchelf = true;
+  postFixup = ''
+    bundle=$out/app/flclash
+    autoPatchelf "$bundle/FlClash" "$bundle/lib"
+
+    # Dart FFI resolves librust_api.so relative to the calling library.
+    patchelf --add-rpath '$ORIGIN' "$bundle/lib/libflutter_linux_gtk.so"
+    patchelf --add-rpath '$ORIGIN' "$bundle/lib/libapp.so"
+  '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    cmp ${core}/bin/FlClashCore $out/app/flclash/FlClashCore
+    cmp ${tsnet}/lib/libconcord_tsnet.so $out/app/flclash/libconcord_tsnet.so
   '';
 
   passthru = {
     inherit
       core
+      coreCargoDeps
+      tsnet
       cargoDeps
       helper
       helperCargoDeps
