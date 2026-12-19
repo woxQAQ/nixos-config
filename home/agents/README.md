@@ -54,3 +54,5 @@ names must be unique across sources because agent directories have a flat layout
 Keep delegated skills enabled together (for example, `grill-me` and `grilling`).
 The obelisk skill ships inside `pkgs.obelisk-cli` together with the CLI it
 documents; `skills.nix` links it from the CLI package instead of `agent-skills`.
+Local repo-maintained skills live under `home/agents/skills/<name>/` and are
+linked into `selectedSkills` directly in `home/agents/skills.nix`.

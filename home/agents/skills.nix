@@ -50,6 +50,10 @@ let
         name = "obelisk";
         path = "${pkgs.obelisk-cli}/share/skills/obelisk/obelisk";
       }
+      {
+        name = "laned-review";
+        path = ./skills/laned-review;
+      }
     ];
   skillNames = map (skill: skill.name) selectedSkills;
   skillPath = [
