@@ -100,7 +100,6 @@ in
   imports = [
     ./skills.nix
     ./options.nix
-    ./neuve.nix
     ./pi
     ./tuicr
   ];
@@ -112,7 +111,6 @@ in
         pkgs.uv
         pkgs.pnpm
         pkgs.devenv
-        pkgs.neuve
         agents.tuicr
         agents.rtk
       ]

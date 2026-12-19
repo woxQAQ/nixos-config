@@ -3,7 +3,6 @@
   stdenvNoCC,
   fetchFromGitHub,
   python3,
-  neuve ? null,
 }:
 let
   anthropicSkills = fetchFromGitHub {
@@ -97,9 +96,7 @@ stdenvNoCC.mkDerivation {
       mattpocock=${mattPocockSkills}/skills \
       pstack=${pstack}/skills \
       sorrycc=${sorryccSkills}/skills \
-      stop-slop=${stopSlop} ${
-        lib.optionalString (neuve != null) "neuve=${neuve}/share/neuve/skills"
-      }
+      stop-slop=${stopSlop}
 
     runHook postInstall
   '';

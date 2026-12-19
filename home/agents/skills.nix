@@ -1,15 +1,10 @@
 {
   lib,
   pkgs,
-  config,
   ...
 }:
 let
   # Packaging includes every upstream skill; this list controls agent exposure.
-  neuve = config.modules.agents.neuve;
-  agentSkills = pkgs.agent-skills.override {
-    neuve = if neuve.enable && neuve.skills.enable then neuve.package else null;
-  };
   enabledSkills = {
     anthropic = [ "frontend-design" ];
     ast-grep = [
@@ -38,9 +33,6 @@ let
     ];
     sorrycc = [ "prune-tests" ];
     stop-slop = [ "stop-slop" ];
-  }
-  // lib.optionalAttrs (neuve.enable && neuve.skills.enable) {
-    neuve = [ "neuve" ];
   };
   selectedSkills =
     lib.concatLists (
@@ -48,7 +40,7 @@ let
         source:
         map (name: {
           inherit name;
-          path = "${agentSkills}/share/skills/agent-skills/${source}/${name}";
+          path = "${pkgs.agent-skills}/share/skills/agent-skills/${source}/${name}";
         })
       ) enabledSkills
     )

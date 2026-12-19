@@ -14,7 +14,7 @@
       isLinux = pkgs.stdenv.hostPlatform.isLinux;
       # Cache source builds.
       packages = {
-        inherit (pkgs) helix neuve t3code-desktop;
+        inherit (pkgs) helix t3code-desktop;
       }
       // lib.optionalAttrs isLinux {
         # Vendored MAA stack: long source builds that users should not pay for

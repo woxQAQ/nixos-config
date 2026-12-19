@@ -28,15 +28,15 @@ let
   platforms = {
     x86_64-linux = {
       pkg = "cli-linux-x64-gnu";
-      hash = "sha256-/VVB05gVBAAC8z/gngdKsyHmjpYInTkY1kEnZUu8MiQ=";
+      hash = "sha256-jA04x/q8sRvHwoqk5FnVIwnFNGooqRnwmvYQ5G9OIV4=";
     };
     aarch64-linux = {
       pkg = "cli-linux-arm64-gnu";
-      hash = "sha256-I6pMHzRM6/TUoRzRIcIcbfZswMuYJBpyZqlRQXeDb/k=";
+      hash = "sha256-XU5iqxhQB2Gs6F2vzUzL1BhHBvO/+XNbBBdsN8VWjBY=";
     };
     aarch64-darwin = {
       pkg = "cli-darwin-arm64";
-      hash = "sha256-T2j0bniDnDPq5wAW7zc2c9nPfhPdN4cmQmqFCCiayx4=";
+      hash = "sha256-wUvOqyqPYwrq0ffm1KjrvLs7BmT2RkjDsPXA1lRbM/k=";
     };
   };
   platform = platforms.${stdenvNoCC.hostPlatform.system};
@@ -47,7 +47,7 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "maka";
-  version = "0.4.0-nightly.20261214.88";
+  version = "0.4.0-nightly.20261218.95";
 
   src = fetchurl {
     url = "https://registry.npmjs.org/@maka-agent/${platform.pkg}/-/${platform.pkg}-${finalAttrs.version}.tgz";

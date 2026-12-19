@@ -60,22 +60,22 @@ let
   platforms = {
     x86_64-linux = {
       artifact = "amd64.deb";
-      hash = "sha256-LzS3k4Umn/Lh53qxZvTh8w0A6C+Upstk3kvc/dVC1sA=";
+      hash = "sha256-/81Q7kKZrjYile41mZCM3v5uAbZuifacgYMm7EOqJWM=";
     };
     aarch64-darwin = {
       artifact = "arm64.dmg";
-      hash = "sha256-Q+IPu3t51cwpB0jARW+1lDSUJBk2hQcVhnljDoYKvdo=";
+      hash = "sha256-VqFECeQE6nY7sy543snhti3pA8aSqWnmvagotNgws4Q=";
     };
     x86_64-darwin = {
       artifact = "x64.dmg";
-      hash = "sha256-wKwlIfrPe/PP2XHN9fk4TjDHjN4xKH0wU05I0Q7WKQQ=";
+      hash = "sha256-PJoagetNk79q/aW3sfQX6DDafI0dD3BnqgAtcSjaA1M=";
     };
   };
   platform = platforms.${system} or (throw "Unsupported system: ${system}");
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "raft-desktop";
-  version = "1.71.2";
+  version = "1.75.0";
 
   src = fetchurl {
     url = "https://github.com/botiverse/desktop/releases/download/v${finalAttrs.version}/Raft-Desktop-${finalAttrs.version}-${platform.artifact}";
