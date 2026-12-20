@@ -4,5 +4,6 @@
     ffmpeg-full
     graphviz
     imagemagick
+    yt-dlp
   ];
 }
