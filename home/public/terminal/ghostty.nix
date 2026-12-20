@@ -21,8 +21,7 @@ in
       enable = true;
       # ghostty 的 macOS 前端是 Swift/AppKit，无法在 Nix sandbox 中源码构建，
       # nixpkgs 在 Darwin 上仅有官方 dmg 的重打包 ghostty-bin
-      package =
-        if pkgs.stdenv.hostPlatform.isDarwin then pkgs.ghostty-bin else pkgs.ghostty;
+      package = bin;
 
       settings = lib.mkMerge [
         {
@@ -32,7 +31,7 @@ in
           font-feature = "feat";
           font-thicken = true;
 
-          copy-on-select = false;
+          copy-on-select = if lib.versionAtLeast bin.version "1.4" then "none" else false;
           cursor-style = "bar";
           cursor-style-blink = true;
           background-opacity = 0.95;

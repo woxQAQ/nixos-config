@@ -205,8 +205,8 @@ in
         };
         theme = {
           mode = "system";
-          light = "Catppuccin Latte";
-          dark = "Catppuccin Macchiato";
+          light = lib.mkDefault "Catppuccin Latte";
+          dark = lib.mkDefault "Catppuccin Macchiato";
         };
         format_on_save = "off";
         languages = {

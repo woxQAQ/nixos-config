@@ -1,0 +1,55 @@
+# Extend the Helix theme rendered by Noctalia's built-in template.
+# Follow Catppuccin's scope choices using the active palette in both modes.
+inherits = "noctalia"
+
+"attribute" = "yellow"
+"type" = "yellow"
+"type.builtin" = "primary"
+"type.enum.variant" = "teal"
+"constructor" = "teal"
+"constant.character" = "teal"
+"constant.character.escape" = "pink"
+"string" = "green"
+"string.regexp" = "pink"
+"string.special" = "blue"
+"string.special.symbol" = "error"
+"string.special.path" = { fg = "blue", modifiers = ["underlined"] }
+"variable.builtin" = "error"
+"variable.other.member" = "blue"
+"keyword" = "primary"
+"keyword.control.conditional" = { fg = "primary", modifiers = ["italic"] }
+"operator" = "teal"
+"function" = "blue"
+"function.macro" = "cursor"
+"tag" = "blue"
+"namespace" = { fg = "yellow", modifiers = ["italic"] }
+"special" = "blue"
+
+# The upstream "none" background is not a valid Helix color.
+"ui.background" = { fg = "onSurface", bg = "surface" }
+"ui.text.directory" = "blue"
+"ui.text.inactive" = "outline"
+"ui.selection" = { bg = "selection" }
+"ui.highlight" = { bg = "selection", modifiers = ["bold"] }
+"ui.cursor.primary" = { fg = "surface", bg = "cursor" }
+"ui.cursorline.primary" = { bg = "surfaceContainerLowest" }
+"ui.statusline.normal" = { fg = "surface", bg = "cursor", modifiers = ["bold"] }
+"ui.statusline.insert" = { fg = "surface", bg = "green", modifiers = ["bold"] }
+"ui.bufferline.active" = { fg = "primary", bg = "surface", underline = { color = "primary", style = "line" } }
+"ui.window" = "outline"
+
+[palette]
+blue = "{{ colors.terminal_normal_blue.default.hex }}"
+green = "{{ colors.terminal_normal_green.default.hex }}"
+yellow = "{{ colors.terminal_normal_yellow.default.hex }}"
+teal = "{{ colors.terminal_normal_cyan.default.hex }}"
+pink = "{{ colors.terminal_normal_magenta.default.hex }}"
+cursor = "{{ colors.terminal_cursor.default.hex }}"
+selection = "{{ colors.terminal_normal_black.default.hex }}"
+
+# Replace the built-in template's fixed Mocha colors for Git and diagnostics.
+warning = "{{ colors.terminal_normal_yellow.default.hex }}"
+info = "{{ colors.terminal_normal_blue.default.hex }}"
+hint = "{{ colors.terminal_normal_cyan.default.hex }}"
+plus = "{{ colors.terminal_normal_green.default.hex }}"
+delta = "{{ colors.terminal_normal_blue.default.hex }}"

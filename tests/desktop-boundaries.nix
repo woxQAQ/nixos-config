@@ -132,6 +132,51 @@ let
     # Force Home Manager's generated files and assertions for each full configuration.
     assert builtins.isString home.home.activationPackage.drvPath;
     true;
+  templateOwnership =
+    let
+      withTemplates =
+        ids:
+        (flake.nixosConfigurations.woxQAQ.extendModules {
+          modules = [
+            {
+              home-manager.users.woxQAQ.modules.noctalia.templateIds = lib.mkForce ids;
+            }
+          ];
+        }).config.home-manager.users.woxQAQ;
+      terminal = withTemplates [
+        "ghostty"
+        "glow"
+        "lazygit"
+        "unknown"
+      ];
+      editors = withTemplates [
+        "helix"
+        "zed"
+        "yazi"
+      ];
+    in
+    assert terminal.programs.ghostty.settings.theme == [ "noctalia" ];
+    assert
+      !terminal.catppuccin.nushell.enable && !terminal.catppuccin.glamour.enable;
+    assert !terminal.catppuccin.lazygit.enable;
+    assert
+      terminal.home.sessionVariables.LG_CONFIG_FILE
+      == "${terminal.xdg.configHome}/lazygit/config.yml";
+    assert editors.catppuccin.lazygit.enable;
+    assert terminal.catppuccin.helix.enable && terminal.catppuccin.yazi.enable;
+    assert !terminal.qt.qt5ctSettings.Appearance.custom_palette;
+    assert editors.catppuccin.ghostty.enable && editors.catppuccin.nushell.enable;
+    assert editors.catppuccin.glamour.enable && !editors.catppuccin.yazi.enable;
+    assert !editors.catppuccin.helix.enable;
+    assert editors.programs.helix.settings.theme == "noctalia-local";
+    assert
+      editors.programs.noctalia.settings.theme.templates.user.helix-local.output_path
+      == "$XDG_CONFIG_HOME/helix/themes/noctalia-local.toml";
+    assert
+      !(terminal.programs.noctalia.settings.theme.templates.user ? helix-local);
+    assert editors.programs.zed-editor.userSettings.theme.light == "Noctalia Light";
+    assert editors.programs.yazi.theme.flavor.dark == "noctalia";
+    true;
   hyprlandWithNoctalia =
     let
       host = flake.nixosConfigurations.windows-vm1.extendModules {
@@ -154,5 +199,5 @@ let
 in
 (lib.mapAttrs check environments)
 // {
-  inherit hyprlandWithNoctalia;
+  inherit hyprlandWithNoctalia templateOwnership;
 }

@@ -6,7 +6,11 @@
   dotfilesDir,
   ...
 }:
-
+let
+  noctaliaSettings = ./configs/noctalia-settings.toml;
+  templates =
+    (builtins.fromTOML (builtins.readFile noctaliaSettings)).theme.templates or { };
+in
 {
   # Trust HTTPS certificates issued by selfcloud's Caddy internal CA in
   # browsers. They verify with NSS instead of the OpenSSL system store
@@ -87,7 +91,9 @@
   # symlink and writes through to this repo file, like v4's settings.json.
   home.file.".local/state/noctalia/settings.toml".source =
     mylib.mkMutable dotfilesDir config
-      ./configs/noctalia-settings.toml;
+      noctaliaSettings;
+  modules.noctalia.templateIds =
+    (templates.builtin_ids or [ ]) ++ (templates.community_ids or [ ]);
 
   programs.ssh.settings."github.com".IdentityFile =
     "${config.home.homeDirectory}/.ssh/id_ed25519";

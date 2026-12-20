@@ -35,41 +35,47 @@ Any `Missing`, `Out of date`, or `Conflicting` checkpoint stays visible as a dis
 
 ## 3. Output template
 
-Keep the report scannable and readable inline (progressive disclosure): conclusions and counts up top, then units ordered from highest to lowest human attention, keeping unverified claims out of finding bullets.
+Keep the report scannable and complete inline (progressive disclosure): conclusions and reasoned checkpoint states up top, then units ordered from highest to lowest human attention, keeping unverified claims out of finding bullets.
 
-**Formatting for readability:** write references as compact relative `` `path:line` `` only on unit headers and confirmed findings (skip markdown `[text](url/path)` links across prose unless the user asks). Quote the 1–3 offending lines inline for each confirmed defect so the reader sees the bug without clicking away. Keep **Neighbors**, **Code-only excluded**, and **Disclosed gaps** short (counts or short names, never exhaustive link lists).
+**Readability without losing rigor:**
 
-````markdown
+- Anchor each confirmed finding with **one** plain `` `path:line` `` at the start of the bullet (avoid markdown `[label](path)` links across prose unless asked).
+- Explain every finding completely: write 1–3 clear sentences covering **mechanism**, **concrete failure/impact**, and **related or inconsistent counterparts** — name symbols and files directly in prose without repeating line numbers inside sentences.
+- Omit redundant `"Verify checked file:line and confirmed"` tails: every bullet under **Confirmed findings** is already confirmed (note verification method only when it came from a command/CI run rather than source reading).
+- Include a short code snippet **only** when the literal code reveals the bug faster than prose (e.g., a subtle predicate, regex, or ordering bug); skip snippets for missing fields, missing guards, or cross-file mismatches.
+- Give each `Done when` state a brief one-clause reason explaining what supports or contradicts it.
+- Keep `Disclosed gaps` and `Code-only excluded` concrete (counts, named categories, and specific untested scenarios).
+
+```markdown
 ## Batch overview
 
 - **Mode:** `full` / `incremental (<old_sha>..<new_sha>)` / `rewritten-history` | **Isolation:** `sub-agents` / `single-context fallback`
 - **Range:** `<base>..<head>` (or `<merge-base> + working tree`) | **Reviewed head:** `<short SHA>` (`dirty: true|false`)
 - **Goal:** <one sentence, or "no spec provided">
 - **Done when:**
-  1. <item> — <Proven / Thin / Missing / Out of date / Conflicting>
-- **Prior findings (incremental only):** <resolved / still open / regressed counts>
+  1. <item> — **<Proven / Thin / Missing / Out of date / Conflicting>** (<brief reason: what passed and what contradicts/is missing>)
+- **Prior findings (incremental only):** <resolved / still open / regressed counts and brief refs>
 - **Lanes:** Human required: N | Human suggested: N | Agentic: N | Static automation: N
-- **Code-only excluded:** <count + category, e.g. "2 lockfiles", or "none">
-- **Disclosed gaps:** <unverified claims count + categories, unmeasured blast radii, missing specs/checks, skipped sections>
+- **Code-only excluded:** <count + category or short names, e.g. "2 lockfiles, 2 generated dbgen files, 349 legacy deletions">
+- **Disclosed gaps:** <unverified claims count + categories, unmeasured blast radii, missing specs/checks, key untested scenarios>
 
 ## Units
 
 ### [Human required] <unit name> — `path:lines`
 
 - **Why this lane:** <concrete Assess evidence / floor triggered>
+- **Neighbors (when cross-cutting):** <plain package/module names, omit if none>
 - **Checkpoints:** <req → state>
 - **Before you decide:** <one plain sentence naming what to verify and one concrete action>
 - **Suggested review:** <request changes / needs human sign-off — never "approve">
 - **Confirmed findings:**
-  - `path:line` — <failure mode> (`<brief reason verified>`):
-    ```<lang>
-    <1–3 relevant lines>
-    ```
+  - `path:line` — <mechanism, concrete impact, and related/inconsistent counterparts named by symbol/file; add a short snippet only if the code itself clarifies the bug>.
+  - _(Note)_ <optional non-defect architectural tradeoff worth the reviewer's awareness>
 
 ### [Human suggested] <unit name> — `path:lines`
 
 - **Why this lane:** ...
-- **Agent verdict:** <approve / request changes>
+- **Agent verdict:** <approve / approve with follow-ups / request changes>
 - **Before you decide:** ...
 - **Confirmed findings:** ... (or "none")
 
@@ -81,9 +87,9 @@ Keep the report scannable and readable inline (progressive disclosure): conclusi
 
 ### [Static automation] <batch>
 
-- **Scope:** <count + kind, e.g. "3 generated files">
-- **Checks:** <observed status or "not run">
-````
+- **Scope:** <count + kind, e.g. "2 lockfiles, 3 generated files">
+- **Checks:** <observed status, key timings/run id, or "not run">
+```
 
 Omit empty lane sections. Mention `refuted` claims only if the user asks; mention `unverified` claims only by count and category in **Disclosed gaps** (offer to expand them on request).
 

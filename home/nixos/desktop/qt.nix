@@ -1,12 +1,15 @@
 { config, lib, ... }:
 let
+  useNoctalia =
+    config.programs.noctalia.enable
+    && lib.elem "qt" config.modules.noctalia.templateIds;
   qtctSettings = qtct: {
     Appearance = {
-      custom_palette = config.programs.noctalia.enable;
+      custom_palette = useNoctalia;
       style = "Fusion";
       icon_theme = "Adwaita";
     }
-    // lib.optionalAttrs config.programs.noctalia.enable {
+    // lib.optionalAttrs useNoctalia {
       color_scheme_path = "${config.xdg.configHome}/${qtct}/colors/noctalia.conf";
     };
   };
