@@ -13,13 +13,13 @@ let
     archMap.${stdenvNoCC.hostPlatform.parsed.cpu.name}
       or (throw "Unsupported architecture: ${stdenvNoCC.hostPlatform.parsed.cpu.name}");
   hashes = {
-    arm64 = "sha256-ylfyXy8k9cWhiRlRIEp6sbQcRna4Md3tqOjSfwqhqJk=";
-    amd64 = "sha256-971bB7hjx1BlZgPshYMPOo0Diad53ixb269BUrPM5Ag=";
+    arm64 = "sha256-1695ZBFJO1290HcdSNfrg7smd9o0cBNKglWkZsiJpJg=";
+    amd64 = "sha256-t8915CLFYFraZoSFhRNWlEeWjujEYjpLWghn/SWCcSs=";
   };
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "flclash-bin";
-  version = "0.9.6";
+  version = "0.9.7";
 
   src = fetchurl {
     url = "https://github.com/concord-net/FlClash/releases/download/v${finalAttrs.version}/FlClash-${finalAttrs.version}-macos-${arch}.dmg";

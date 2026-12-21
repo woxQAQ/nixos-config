@@ -2,6 +2,7 @@
 {
   mkHost = import ./mkhost.nix;
   mkDarwin = import ./mkDarwin.nix;
+  mkGithubMirror = import ./github-mirror.nix;
   scanPath =
     path:
     map (f: (path + "/${f}")) (

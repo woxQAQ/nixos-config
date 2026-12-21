@@ -315,6 +315,23 @@
         "type": "github"
       }
     },
+    "graph": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794602431,
+        "narHash": "sha256-z7xTxmKhMmudgZvjwKiRrR+ujDGpSgwhq2wlcsyoxpM=",
+        "owner": "NeuveAI",
+        "repo": "neuve-graph",
+        "rev": "bd99ee8f2a84d1cf0ac95f5e770ac368c0f2a576",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NeuveAI",
+        "repo": "neuve-graph",
+        "rev": "bd99ee8f2a84d1cf0ac95f5e770ac368c0f2a576",
+        "type": "github"
+      }
+    },
     "helix": {
       "inputs": {
         "nixpkgs": [
@@ -411,6 +428,27 @@
       "original": {
         "owner": "neovim",
         "repo": "neovim",
+        "type": "github"
+      }
+    },
+    "neuve": {
+      "inputs": {
+        "graph": "graph",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797744440,
+        "narHash": "sha256-y0h+ywYaegBJsrMqP/KULYF3woq9R1ejnqAYLcWoHTc=",
+        "owner": "woxQAQ",
+        "repo": "neuve",
+        "rev": "a1be0c7037a03d8718123d08b25fd5ed3fc5f842",
+        "type": "github"
+      },
+      "original": {
+        "owner": "woxQAQ",
+        "repo": "neuve",
         "type": "github"
       }
     },
@@ -713,16 +751,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1793300732,
-        "narHash": "sha256-j6EccQtLK45fYjA5uyUHXW8jxz0gYVxW2SE+pn5UA0Y=",
+        "lastModified": 1797257335,
+        "narHash": "sha256-1Osaq+yF35yA671/SF37JNG2DXWeAKyj2Gpc/7yesyc=",
         "owner": "noctalia-dev",
         "repo": "noctalia",
-        "rev": "815aebe1cfd79c9a18197441eea92f0b275035fc",
+        "rev": "102ad37c506cfa11607b041bb1f32e9c1cac1b36",
         "type": "github"
       },
       "original": {
         "owner": "noctalia-dev",
-        "ref": "v5.4.1",
+        "ref": "v5.8.0",
         "repo": "noctalia",
         "type": "github"
       }
@@ -809,6 +847,7 @@
         "helix": "helix",
         "home-manager": "home-manager",
         "llm-agents": "llm-agents",
+        "neuve": "neuve",
         "nix-darwin": "nix-darwin",
         "nixos-wsl": "nixos-wsl",
         "nixpkgs": "nixpkgs_2",
@@ -936,11 +975,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797842622,
-        "narHash": "sha256-lX3eXKrPqvHdIq2KBFAWHb18tNc5y5QWG9jQnSX36Ks=",
+        "lastModified": 1797850288,
+        "narHash": "sha256-2vcCzW6sGr7ILrIcPx40iH74V2WCy49WstTHn0jFLlE=",
         "owner": "woxQAQ",
         "repo": "t3code",
-        "rev": "4f65586fb38e8b8da52f8dbb09748688ce09fbb8",
+        "rev": "277334e9fe7cd81897d47c4688128280555232f3",
         "type": "github"
       },
       "original": {

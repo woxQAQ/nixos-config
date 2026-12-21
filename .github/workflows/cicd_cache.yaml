@@ -88,6 +88,65 @@ jobs:
           # Disable watch-store so build-time-only inputs (e.g. the 2.2 GiB
           # t3code-pnpm-deps tarball) are not pushed to Cachix.
           skipPush: true
+      - name: Check t3code-pnpm-deps cache need
+        if: inputs.source == '' || inputs.source == 'all' || inputs.source == 't3code'
+        id: t3code-pnpm-deps
+        env:
+          NIX_SYSTEM: ${{ matrix.system }}
+          CACHE_SOURCE: ${{ inputs.source || 'all' }}
+          SOURCE_REVISION: ${{ inputs.revision }}
+        run: |
+          nix_flags=(--no-update-lock-file)
+          if [[ -n "$SOURCE_REVISION" ]]; then
+            if [[ "$CACHE_SOURCE" == all || ! "$SOURCE_REVISION" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::A source revision must be a full commit SHA for helix or t3code."
+              exit 1
+            fi
+            nix_flags=(--no-write-lock-file --override-input "$CACHE_SOURCE" \
+              "github:woxQAQ/${CACHE_SOURCE}/${SOURCE_REVISION}")
+          fi
+          eval_json=$(nix eval "${nix_flags[@]}" --json \
+            ".#packages.${NIX_SYSTEM}.t3code-desktop" \
+            --apply 'pkg: {
+              unwrappedOut = pkg.unwrapped.outPath;
+              unwrappedDesktop = pkg.unwrapped.desktop.outPath;
+              pnpmDeps = pkg.t3code.pnpmDeps.outPath;
+            }')
+          unwrapped_out=$(jq -r '.unwrappedOut' <<< "$eval_json")
+          unwrapped_desktop=$(jq -r '.unwrappedDesktop' <<< "$eval_json")
+          pnpm_deps_path=$(jq -r '.pnpmDeps' <<< "$eval_json")
+          pnpm_deps_hash=$(basename "$pnpm_deps_path" | cut -c1-32)
+          out_hash=$(basename "$unwrapped_out" | cut -c1-32)
+          desktop_hash=$(basename "$unwrapped_desktop" | cut -c1-32)
+          needed=true
+          if curl -fsI "https://woxqaq.cachix.org/${out_hash}.narinfo" >/dev/null \
+            && curl -fsI "https://woxqaq.cachix.org/${desktop_hash}.narinfo" >/dev/null; then
+            needed=false
+          fi
+          {
+            echo "needed=${needed}"
+            echo "path=${pnpm_deps_path}"
+            echo "hash=${pnpm_deps_hash}"
+          } >> "$GITHUB_OUTPUT"
+      - name: Restore t3code-pnpm-deps cache
+        if: steps.t3code-pnpm-deps.outputs.needed == 'true'
+        id: restore-pnpm-deps
+        uses: actions/cache/restore@v4
+        with:
+          path: .t3code-pnpm-deps-cache
+          # t3code-pnpm-deps is a platform-independent FOD; share one entry across Linux and macOS.
+          key: t3code-pnpm-deps-v1-${{ steps.t3code-pnpm-deps.outputs.hash }}
+      - name: Import cached t3code-pnpm-deps into Nix store
+        if: steps.restore-pnpm-deps.outputs.cache-hit == 'true'
+        env:
+          PNPM_DEPS_PATH: ${{ steps.t3code-pnpm-deps.outputs.path }}
+        run: |
+          cache_dir="${PWD}/.t3code-pnpm-deps-cache"
+          if [[ -f "${cache_dir}/nix-cache-info" ]]; then
+            nix copy --from "file://${cache_dir}" --no-check-sigs "$PNPM_DEPS_PATH" \
+              || echo "::warning::Failed to import cached t3code-pnpm-deps; falling back to npm fetch."
+          fi
+          rm -rf "$cache_dir"
       - name: Build source packages
         env:
           NIX_SYSTEM: ${{ matrix.system }}
@@ -141,3 +200,28 @@ jobs:
             exit 0
           fi
           cachix push woxqaq < "$paths_file"
+      - name: Export t3code-pnpm-deps for cache
+        if: (success() || failure()) && steps.t3code-pnpm-deps.outputs.needed == 'true' && steps.restore-pnpm-deps.outputs.cache-hit != 'true'
+        id: export-pnpm-deps
+        continue-on-error: true
+        env:
+          PNPM_DEPS_PATH: ${{ steps.t3code-pnpm-deps.outputs.path }}
+        run: |
+          if [[ ! -e "$PNPM_DEPS_PATH" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cache_dir="${PWD}/.t3code-pnpm-deps-cache"
+          rm -rf "$cache_dir"
+          nix copy --to "file://${cache_dir}?compression=none" --no-check-sigs "$PNPM_DEPS_PATH"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Save t3code-pnpm-deps cache
+        if: (success() || failure()) && steps.export-pnpm-deps.outputs.ready == 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: .t3code-pnpm-deps-cache
+          key: t3code-pnpm-deps-v1-${{ steps.t3code-pnpm-deps.outputs.hash }}
+      - name: Clean up t3code-pnpm-deps cache staging
+        if: always() && steps.t3code-pnpm-deps.outputs.needed == 'true'
+        run: rm -rf .t3code-pnpm-deps-cache

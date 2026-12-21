@@ -19,6 +19,7 @@ import dataclasses
 import inspect
 import json
 import logging
+import plistlib
 import posixpath
 import signal
 import socket
@@ -31,6 +32,7 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from xml.parsers.expat import ExpatError
 
 import websockets
 import yaml
@@ -106,10 +108,10 @@ def normalize_controller_address(raw: str | None) -> str | None:
     return addr
 
 
-def load_controller_from_yaml(config_path: Path) -> ControllerConfig | None:
-    """Read ``external-controller`` and ``secret`` from FlClash's config.yaml."""
+def load_controller(config_path: Path) -> ControllerConfig | None:
+    """Read FlClash preferences or a standalone Mihomo YAML configuration."""
     try:
-        raw_text = config_path.read_text(encoding="utf-8")
+        raw = config_path.read_bytes()
     except FileNotFoundError:
         return None
     except OSError as exc:
@@ -117,9 +119,26 @@ def load_controller_from_yaml(config_path: Path) -> ControllerConfig | None:
         return None
 
     try:
-        data = yaml.safe_load(raw_text)
-    except yaml.YAMLError as exc:
-        LOGGER.warning("Failed to parse YAML %s: %s", config_path, exc)
+        if config_path.suffix in (".json", ".plist"):
+            # FlClash 0.9.6 clears the generated YAML controller fields and
+            # sends patchClashConfig directly to the hosted core.
+            decode = plistlib.loads if config_path.suffix == ".plist" else json.loads
+            prefs = decode(raw)
+            data = json.loads(prefs["flutter.config"])["patchClashConfig"]
+            if not isinstance(data, dict) or not data.get("secret"):
+                return None
+        else:
+            data = yaml.safe_load(raw)
+    except (
+        ValueError,
+        TypeError,
+        KeyError,
+        ExpatError,
+        plistlib.InvalidFileException,
+        yaml.YAMLError,
+    ):
+        # Parser diagnostics can include credentials from the input.
+        LOGGER.warning("Failed to parse controller configuration in %s", config_path)
         return None
 
     if not isinstance(data, dict):
@@ -154,13 +173,13 @@ def resolve_controller(
         if secret_override is not None:
             return ControllerConfig(address=address, secret=secret_override)
         if config_file is not None:
-            from_cfg = load_controller_from_yaml(config_file)
+            from_cfg = load_controller(config_file)
             if from_cfg is not None:
                 return ControllerConfig(address=address, secret=from_cfg.secret)
         return ControllerConfig(address=address, secret="")
 
     if config_file is not None:
-        from_cfg = load_controller_from_yaml(config_file)
+        from_cfg = load_controller(config_file)
         if from_cfg is None:
             return None
         if secret_override is not None:
@@ -865,7 +884,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--config-file",
         type=Path,
         default=None,
-        help="Path to FlClash config.yaml for auto-discovering external-controller and secret.",
+        help="FlClash preferences (JSON or plist) or Mihomo YAML with controller settings.",
     )
     parser.add_argument(
         "--controller",

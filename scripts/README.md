@@ -50,6 +50,8 @@ GitHub 的 `latest` 是其指定的 release，不一定是数值最大的 tag。
 
 GitHub 认证依次采用 `GITHUB_TOKEN`、`GH_TOKEN`、`gh auth token`；没有凭据则匿名查询，限流会作为错误报告。每个 HTTP 请求最多等待 20 秒。支持 `GITHUB_API_URL` 和 `NPM_CONFIG_REGISTRY` 覆盖 API 地址；默认分别为 `https://api.github.com` 和 `https://registry.npmjs.org`。
 
+预取 GitHub release、源码 tarball、raw 文件与 git 仓库时，默认按 `lib/github-mirrors.json` 中的镜像顺序依次尝试，全部失败后自动回退到 `github.com` 原地址；可通过 `GITHUB_MIRRORS`（逗号分隔，空字符串表示禁用镜像）临时覆盖。
+
 ## 交互更新
 
 `scripts/update-pkgs.nu` 复用检查入口，并通过 Nushell 的 `input list --multi --fuzzy` 选择具体更新来源。Tab 切换选择，Enter 执行，Esc 取消。仅列出 `update` 和 `changed` 项；`agent-skills` 的来源可单独选择。

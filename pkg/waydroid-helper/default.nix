@@ -40,13 +40,13 @@
 }:
 
 let
-  version = "0.3.3";
+  version = "0.3.5";
 
   src = fetchFromGitHub {
     owner = "waydroid-helper";
     repo = "waydroid-helper";
     tag = "v${version}";
-    hash = "sha256-IEJt7UgDhX6NCSYAQRBia44Vw55QZ+fuhZ9Zglc8BkA=";
+    hash = "sha256-vTYF4UVZb3qkRcL/WLuBKCRy8Wnx4ij6Fi0rtvSMgnM=";
   };
 
   subprojects = import ./subprojects.nix { inherit fetchFromGitHub; };

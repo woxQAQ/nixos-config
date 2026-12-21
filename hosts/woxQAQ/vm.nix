@@ -1,8 +1,14 @@
-{ pkgs, ... }:
+{
+  pkgs,
+  mylib,
+  ...
+}:
 let
   # waydroid-helper >= 0.3.0 needs GTK >= 4.24 for its Casilda embedded window;
   # switch back to pkgs once the main nixpkgs input moves past GTK 4.24.
-  waydroid-helper = pkgs.fast.callPackage ../../pkg/waydroid-helper { };
+  waydroid-helper =
+    (mylib.mkGithubMirror pkgs.fast).callPackage ../../pkg/waydroid-helper
+      { };
 in
 {
   environment.systemPackages = with pkgs; [

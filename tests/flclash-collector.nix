@@ -77,8 +77,8 @@ in
       && defaultUnit.serviceConfig.Group == "users"
     ) "defaultAutoDiscovery: unit must run as the configured user/group";
     assert lib.assertMsg
-      (lib.hasInfix "--config-file /home/alice/.local/share/com.follow.clash/config.yaml" defaultUnit.serviceConfig.ExecStart)
-      "defaultAutoDiscovery: ExecStart must point at FlClash config.yaml";
+      (lib.hasInfix "--config-file /home/alice/.local/share/com.follow.clash/shared_preferences.json" defaultUnit.serviceConfig.ExecStart)
+      "defaultAutoDiscovery: ExecStart must point at FlClash preferences";
     assert lib.assertMsg
       (
         lib.hasInfix "--otlp-endpoint http://127.0.0.1:4318" defaultUnit.serviceConfig.ExecStart

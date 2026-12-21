@@ -46,17 +46,17 @@ in
       example = "alice";
       description = ''
         User running FlClash. The collector runs as this user so it can read
-        FlClash's generated config.yaml without elevated privileges.
+        FlClash preferences without elevated privileges.
       '';
     };
 
     configFile = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
-      default = "/home/${cfg.user}/.local/share/com.follow.clash/config.yaml";
+      default = "/home/${cfg.user}/.local/share/com.follow.clash/shared_preferences.json";
       description = ''
-        Path to FlClash's generated config.yaml used to auto-discover
-        `external-controller` and `secret`. Set to `null` when specifying
-        {option}`controller` explicitly without a FlClash config file.
+        Path to FlClash preferences or a Mihomo YAML file containing
+        `external-controller` and `secret`. Set to `null` to use
+        {option}`controller` without a config file.
       '';
     };
 
@@ -152,7 +152,7 @@ in
         Restart = "on-failure";
         RestartSec = 5;
 
-        # The collector only reads config.yaml and speaks loopback HTTP/WS.
+        # The collector reads local configuration and speaks loopback HTTP/WS.
         NoNewPrivileges = true;
         PrivateTmp = true;
         ProtectSystem = "strict";

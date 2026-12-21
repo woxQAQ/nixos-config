@@ -1,5 +1,36 @@
 # Package updaters prepare complete file contents; the entry point commits them.
 
+const mirrors_file = path self ../../lib/github-mirrors.json
+
+def normalize-mirror [prefix: string] {
+    $"($prefix | str trim | str trim --right --char '/')/"
+}
+
+export def github-mirrors [] {
+    let override = $env.GITHUB_MIRRORS?
+    let raw = if $override != null {
+        $override
+        | split row ','
+        | each {|entry| $entry | str trim }
+        | where {|entry| $entry != '' }
+    } else {
+        open $mirrors_file
+    }
+    $raw | each {|prefix| normalize-mirror $prefix }
+}
+
+export def github-mirror-urls [url: string] {
+    let is_github = (
+        ($url | str starts-with 'https://github.com/')
+        or ($url | str starts-with 'https://raw.githubusercontent.com/')
+    )
+    if $is_github {
+        github-mirrors | each {|prefix| $"($prefix)($url)" } | append $url
+    } else {
+        [$url]
+    }
+}
+
 export def replace-once [text: string, old: string, new: string] {
     if (($text | split row $old | length) - 1) != 1 {
         error make {msg: $"Expected exactly one occurrence of: ($old)"}
@@ -9,11 +40,18 @@ export def replace-once [text: string, old: string, new: string] {
 
 export def prefetch-file [url: string, --unpack] {
     let flags = if $unpack { ['--unpack'] } else { [] }
-    let fetched = (^nix store prefetch-file --json --hash-type sha256 ...$flags $url | complete)
-    if $fetched.exit_code != 0 {
-        error make {msg: $"Prefetch failed for ($url): ($fetched.stderr | str trim)"}
+    mut errors = []
+    for candidate in (github-mirror-urls $url) {
+        let fetched = (
+            ^nix store prefetch-file --json --hash-type sha256 --option connect-timeout 15 ...$flags $candidate
+            | complete
+        )
+        if $fetched.exit_code == 0 {
+            return ($fetched.stdout | from json)
+        }
+        $errors = ($errors | append $"($candidate): ($fetched.stderr | str trim)")
     }
-    $fetched.stdout | from json
+    error make {msg: $"Prefetch failed for ($url):\n($errors | str join (char newline))"}
 }
 
 export def prefetch [url: string, --unpack] {

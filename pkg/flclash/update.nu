@@ -1,6 +1,6 @@
 #!/usr/bin/env nu
 use ../../scripts/lib/pkg-updates.nu nix-string
-use ../../scripts/lib/pkg-update.nu replace-once
+use ../../scripts/lib/pkg-update.nu [github-mirrors replace-once]
 const package_dir = path self .
 const package_file = path self default.nix
 const updater = path self
@@ -43,18 +43,47 @@ def apply-update [row: record] {
         --fetch-submodules
         --quiet
     ]
-    let fetched = (with-env {
-        GIT_CONFIG_COUNT: '1'
-        GIT_CONFIG_KEY_0: 'url.https://github.com/.insteadOf'
-        GIT_CONFIG_VALUE_0: 'git@github.com:'
-    } {
-        if (which nix-prefetch-git | is-empty) {
-            ^nix run --inputs-from $repo_root nixpkgs#nix-prefetch-git -- ...$args | complete
+    mut fetched = null
+    mut errors = []
+    for prefix in (github-mirrors | append '') {
+        let git_env = if $prefix != '' {
+            {
+                GIT_CONFIG_COUNT: '2'
+                GIT_CONFIG_KEY_0: $'url.($prefix)https://github.com/.insteadOf'
+                GIT_CONFIG_VALUE_0: 'git@github.com:'
+                GIT_CONFIG_KEY_1: $'url.($prefix)https://github.com/.insteadOf'
+                GIT_CONFIG_VALUE_1: 'https://github.com/'
+                GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+                GIT_HTTP_LOW_SPEED_TIME: '30'
+            }
         } else {
-            ^nix-prefetch-git ...$args | complete
+            {
+                GIT_CONFIG_COUNT: '1'
+                GIT_CONFIG_KEY_0: 'url.https://github.com/.insteadOf'
+                GIT_CONFIG_VALUE_0: 'git@github.com:'
+            }
         }
-    })
-    if $fetched.exit_code != 0 { error make {msg: $fetched.stderr} }
+        let attempt = (
+            with-env $git_env {
+                if (which nix-prefetch-git | is-empty) {
+                    ^nix run --inputs-from $repo_root nixpkgs#nix-prefetch-git -- ...$args | complete
+                } else {
+                    ^nix-prefetch-git ...$args | complete
+                }
+            }
+        )
+        if $attempt.exit_code == 0 {
+            $fetched = $attempt
+            break
+        }
+        let label = if $prefix != '' { $prefix } else { 'https://github.com/' }
+        $errors = ($errors | append $"($label): ($attempt.stderr | str trim)")
+    }
+    if $fetched == null {
+        error make {
+            msg: $"Prefetch failed for FlClash:\n($errors | str join (char newline))"
+        }
+    }
     let checkout = $fetched.stdout | from json
     let source = (open --raw $package_file)
     let old = (

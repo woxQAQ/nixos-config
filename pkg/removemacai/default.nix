@@ -6,11 +6,11 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "removemacai";
-  version = "1.3.6";
+  version = "1.4.0";
 
   src = fetchurl {
     url = "https://github.com/omlahore/RemoveMacAI/releases/download/v${finalAttrs.version}/RemoveMacAI.zip";
-    hash = "sha256-gay0Tedmz9godVBbzWRKd8eEgV3mcZ4ai8OJrsL5gyU=";
+    hash = "sha256-gXyVI4TAvfLV4fLnjP+0SaDfdT7Qs8TgMXySgVZkVnI=";
   };
 
   nativeBuildInputs = [ unzip ];

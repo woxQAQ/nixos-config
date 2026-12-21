@@ -2,11 +2,12 @@
   pkgs,
   lib,
   config,
+  mylib,
   ...
 }:
 let
   version = "2026.06.30";
-  rime-ice = pkgs.fetchFromGitHub {
+  rime-ice = (mylib.mkGithubMirror pkgs).fetchFromGitHub {
     owner = "iDvel";
     repo = "rime-ice";
     name = "rime-ice-${version}";

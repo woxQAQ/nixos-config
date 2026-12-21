@@ -5,8 +5,8 @@
   casilda = fetchFromGitHub {
     owner = "waydroid-helper";
     repo = "casilda";
-    rev = "ae58da1a58a3c5b04362d2e04ce207094baf0815";
-    hash = "sha256-/idQO6RICn8qLKFLiB7qMMfHNQ+OCS0u7LHsUvMoPuY=";
+    rev = "abb43362fc6ffcb24ffd5c0def2bc4a853ab9c33";
+    hash = "sha256-biiNKgncLEgF7I3ee3yQkeZbbco7nMTg96BRs6ZZzMA=";
   };
 
   libmanette = fetchFromGitHub {

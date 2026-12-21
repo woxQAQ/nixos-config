@@ -46,18 +46,18 @@ in
       default = config.system.primaryUser;
       defaultText = lib.literalExpression "config.system.primaryUser";
       description = ''
-        macOS user running FlClash. Used to locate FlClash's generated
-        config.yaml and launchd log paths.
+        macOS user running FlClash. Used to locate FlClash preferences
+        and launchd log paths.
       '';
     };
 
     configFile = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
-      default = "/Users/${cfg.user}/Library/Application Support/com.follow.clash/config.yaml";
+      default = "/Users/${cfg.user}/Library/Preferences/com.follow.clash.plist";
       description = ''
-        Path to FlClash's generated config.yaml used to auto-discover
-        `external-controller` and `secret`. Set to `null` when specifying
-        {option}`controller` explicitly without a FlClash config file.
+        Path to FlClash preferences or a Mihomo YAML file containing
+        `external-controller` and `secret`. Set to `null` to use
+        {option}`controller` without a config file.
       '';
     };
 

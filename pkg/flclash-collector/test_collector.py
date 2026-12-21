@@ -1,15 +1,19 @@
-"""Unit tests for flclash_collector."""
+"""Tests for flclash_collector."""
 
 from __future__ import annotations
 
+import asyncio
 import http.server
 import json
+import plistlib
+import sys
 import tempfile
 import threading
 import unittest
 from pathlib import Path
 
 import flclash_collector as fc
+from websockets.asyncio.server import serve
 
 
 def _make_conn(
@@ -82,13 +86,13 @@ class TestConfigDiscovery(unittest.TestCase):
             cfg_path.write_text(
                 'external-controller: ""\nsecret: ""\n', encoding="utf-8"
             )
-            self.assertIsNone(fc.load_controller_from_yaml(cfg_path))
+            self.assertIsNone(fc.load_controller(cfg_path))
 
             cfg_path.write_text(
                 'external-controller: "0.0.0.0:9090"\nsecret: "s3cr3t"\n',
                 encoding="utf-8",
             )
-            cfg = fc.load_controller_from_yaml(cfg_path)
+            cfg = fc.load_controller(cfg_path)
             self.assertEqual(cfg, fc.ControllerConfig("127.0.0.1:9090", "s3cr3t"))
 
     def test_resolve_controller_overrides(self) -> None:
@@ -101,6 +105,47 @@ class TestConfigDiscovery(unittest.TestCase):
                 config_file=None,
             )
             self.assertEqual(cfg, fc.ControllerConfig("127.0.0.1:9091", "file-secret"))
+
+
+class TestFlClashPreferences(unittest.IsolatedAsyncioTestCase):
+    async def test_collector_authenticates_with_hosted_core(self) -> None:
+        requests = asyncio.Queue()
+
+        async def handle(ws):
+            request = ws.request
+            await requests.put((request.path, request.headers.get("Authorization")))
+            await ws.wait_closed()
+
+        async with serve(handle, "127.0.0.1", 0) as server:
+            port = server.sockets[0].getsockname()[1]
+            patch = {"external-controller": f"127.0.0.1:{port}", "secret": "test-key"}
+            prefs = {"flutter.config": json.dumps({"patchClashConfig": patch})}
+            plist = plistlib.dumps(prefs, fmt=plistlib.FMT_BINARY)
+            for filename, contents in (
+                ("shared_preferences.json", json.dumps(prefs).encode()),
+                ("com.follow.clash.plist", plist),
+            ):
+                with (
+                    self.subTest(filename=filename),
+                    tempfile.TemporaryDirectory() as tmp,
+                ):
+                    path = Path(tmp) / filename
+                    path.write_bytes(contents)
+                    proc = await asyncio.create_subprocess_exec(
+                        sys.executable,
+                        fc.__file__,
+                        "--config-file",
+                        str(path),
+                        "--log-level",
+                        "WARNING",
+                    )
+                    try:
+                        request = await asyncio.wait_for(requests.get(), timeout=5)
+                        self.assertEqual(request, ("/connections", "Bearer test-key"))
+                    finally:
+                        if proc.returncode is None:
+                            proc.terminate()
+                        await proc.wait()
 
 
 class TestConnectionTracker(unittest.TestCase):

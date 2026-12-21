@@ -44,6 +44,11 @@
       # channels may not have yet.
     };
 
+    neuve = {
+      url = "github:woxQAQ/neuve";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     nix-darwin = {
       url = "github:nix-darwin/nix-darwin/master";
       inputs.nixpkgs.follows = "nixpkgs-darwin";
@@ -75,7 +80,7 @@
     };
 
     noctalia = {
-      url = "github:noctalia-dev/noctalia/v5.4.1";
+      url = "github:noctalia-dev/noctalia/v5.8.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
