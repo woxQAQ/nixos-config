@@ -27,8 +27,10 @@ use llm-agents flake to apply agent.
 `/lazygit` 的目录参数按完整路径读取，包含空格时无需加引号；相对路径基于会话目录。
 需要本机已安装对应程序；lazygit 使用现有 Home Manager Git 配置。
 
-扩展通过 `home/agents/pi/extensions/` 的可写链接加载，修改后在 Pi 中执行
-`/reload` 即可生效。
+本地扩展按条目从 `home/agents/pi/extensions/` 建立可写链接到
+`~/.pi/agent/extensions/`，修改已有扩展后在 Pi 中执行 `/reload` 即可生效，新增
+扩展文件需要重新 switch。`terminal` 和 `full` profile 还会将 `pi-agy` flake
+input 链接为 `~/.pi/agent/extensions/pi-agy`（与 `antigravity-cli` 同步启用）。
 
 ## Skills
 

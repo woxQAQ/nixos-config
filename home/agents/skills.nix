@@ -23,6 +23,7 @@ let
       "research"
       "teach"
       "code-review"
+      "codebase-design"
       "writing-for-agents"
     ];
     pstack = [

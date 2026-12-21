@@ -114,6 +114,8 @@ let
       "nixfmt"
       "nh"
     ];
+    assert lib.hasInfix "registry=https://registry.npmmirror.com/"
+      home.home.file.".npmrc".text;
     assert lib.hasInfix "min-release-age=2" home.home.file.".npmrc".text;
     assert lib.hasInfix "minimumReleaseAge: 2880"
       home.xdg.configFile."pnpm/config.yaml".text;
@@ -180,4 +182,31 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
   workstationNoTerminal = check "workstationNoTerminal" workstationNoTerminal (
     cases.woxQAQ // { terminal = [ ]; }
   );
+  piExtensions =
+    let
+      homeOf =
+        name:
+        builtins.head (builtins.attrValues hosts.${name}.config.home-manager.users);
+      checkPiExtensions =
+        name: expectAgy:
+        let
+          home = homeOf name;
+          files = home.home.file;
+        in
+        assert !(files ? ".pi/agent/extensions");
+        assert !(files ? ".pi/agent/extensions/lib");
+        assert !(files ? ".pi/agent/extensions/package.json");
+        assert files ? ".pi/agent/extensions/subagent.ts";
+        assert (files ? ".pi/agent/extensions/pi-agy") == expectAgy;
+        assert
+          expectAgy
+          -> (files.".pi/agent/extensions/pi-agy".source == flake.inputs.pi-agy);
+        assert home.home.activation ? migratePiExtensionsDir;
+        true;
+    in
+    assert checkPiExtensions "woxQAQ" true;
+    assert checkPiExtensions "woxMac" true;
+    assert checkPiExtensions "woxMac-m1" true;
+    assert checkPiExtensions "selfcloud" false;
+    true;
 }

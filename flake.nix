@@ -44,6 +44,10 @@
       # channels may not have yet.
     };
 
+    neuve = {
+      url = "git+ssh://git@github.com/woxQAQ/neuve.git?shallow=1";
+    };
+
     nix-darwin = {
       url = "github:nix-darwin/nix-darwin/master";
       inputs.nixpkgs.follows = "nixpkgs-darwin";
@@ -92,6 +96,11 @@
     obelisk = {
       url = "github:tommy0103/obelisk";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    pi-agy = {
+      url = "github:woxQAQ/pi-agy";
+      flake = false;
     };
 
     secrets = {

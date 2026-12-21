@@ -89,6 +89,7 @@ in
     };
     magpie = prev.callPackage ../pkg/magpie { };
     maka = prev.callPackage ../pkg/maka { };
+    neuve = inputs.neuve.packages.${prev.stdenv.hostPlatform.system}.neuve;
     obelisk-cli = prev.callPackage ../pkg/obelisk-cli {
       obelisk-cli = inputs.obelisk.packages.${prev.stdenv.hostPlatform.system}.cli;
     };

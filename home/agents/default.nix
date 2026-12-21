@@ -111,6 +111,7 @@ in
         pkgs.uv
         pkgs.pnpm
         pkgs.devenv
+        pkgs.neuve
         agents.tuicr
         agents.rtk
       ]

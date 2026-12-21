@@ -25,26 +25,26 @@ let
   platforms = {
     x86_64-linux = {
       artifact = "linux-x64.deb";
-      hash = "sha256-xqbS5uH6xoKpB/FukaVncHRW7Xll2WfCqGakw+61+3Y=";
+      hash = "sha256-S69y1FWUhPCOqodxHkt2rKoZ8DrvS+8a5cD1fpLc7eU=";
     };
     aarch64-linux = {
       artifact = "linux-arm64.deb";
-      hash = "sha256-6vrx0s2C3lf78jYVI+BEGOHRV+T6jbXLlr2svYTdh2w=";
+      hash = "sha256-eXzKfPTCIvqJ5e9q3Fct2+YDIoo/JOUKdUDtSwLFhvY=";
     };
     aarch64-darwin = {
       artifact = "macos-arm64.dmg";
-      hash = "sha256-vlg6Hm6dRG0Pz+qRZoGX9D9V4kaQMGxFKho78N3+bgk=";
+      hash = "sha256-izC6XBPEemt14eJlu6V04w6OiKG7+Su+TorzbzSSrnY=";
     };
     x86_64-darwin = {
       artifact = "macos-x64.dmg";
-      hash = "sha256-fVULXrRfyD8hxSG7HPhiFbUgUp2byls2Q4g10j22N/k=";
+      hash = "sha256-9jK1z/1C76OK8ijqmON0TnzqDEGbPT1n01w8aFTy4K8=";
     };
   };
   platform = platforms.${system} or (throw "Unsupported system: ${system}");
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "winc";
-  version = "0.3.798";
+  version = "0.3.978";
 
   src = fetchurl {
     url = "https://github.com/DEEIX-AI/Winc/releases/download/v${finalAttrs.version}/Winc-${finalAttrs.version}-${platform.artifact}";
