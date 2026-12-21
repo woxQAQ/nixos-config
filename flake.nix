@@ -44,10 +44,6 @@
       # channels may not have yet.
     };
 
-    neuve = {
-      url = "git+ssh://git@github.com/woxQAQ/neuve.git?shallow=1";
-    };
-
     nix-darwin = {
       url = "github:nix-darwin/nix-darwin/master";
       inputs.nixpkgs.follows = "nixpkgs-darwin";
