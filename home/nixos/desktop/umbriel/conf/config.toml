@@ -11,7 +11,6 @@ files = [
 files = ["noctalia-shaders.toml", "noctalia.toml"]
 
 [general]
-autostart = ["noctalia"]
 show_cheatsheet = false
 xwayland_native_resolution = true
 xwayland_primary_output = "DP-4"

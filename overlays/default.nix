@@ -51,6 +51,7 @@ in
       # In-tree packages from pkg/, exposed as pkgs.<name>.
       agent-skills = callPackage ../pkg/agent-skills { };
       chillroundf = callPackage ../pkg/chillroundf { };
+      codiff = callPackage ../pkg/codiff { };
       computer-use-linux = callPackage ../pkg/computer-use-linux { };
       delta-bin = callPackage ../pkg/delta-bin { };
       # On Darwin, repackage the official signed macOS DMG; on Linux, build from

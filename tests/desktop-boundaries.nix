@@ -68,6 +68,13 @@ let
       };
       home = host.config.home-manager.users.woxQAQ;
       packages = map (package: package.pname or package.name) home.home.packages;
+      systemPackages = map (
+        package: package.pname or package.name
+      ) host.config.environment.systemPackages;
+      extraPortals = map (
+        package: package.pname or package.name
+      ) host.config.xdg.portal.extraPortals;
+      useLuciole = expected.umbriel && expected.noctalia;
       qtPalette = settings: {
         custom = settings.Appearance.custom_palette;
         path = settings.Appearance.color_scheme_path or null;
@@ -82,6 +89,7 @@ let
       };
       actual = {
         noctalia = home.programs.noctalia.enable;
+        noctaliaService = home.systemd.user.services ? noctalia;
         noctaliaGreeter = host.config.services.displayManager.noctalia-greeter.enable;
         tuigreet =
           host.config.services.greetd.enable
@@ -98,11 +106,21 @@ let
         umbrielSystem = host.config.programs.umbriel.enable;
         umbrielConfig = home.xdg.configFile ? "umbriel/config.toml";
         umbrielPolkit = home.systemd.user.services ? umbriel-polkit;
+        luciole =
+          host.config.programs.luciole.enable && lib.elem "luciole" systemPackages;
+        luciolePortal =
+          lib.elem "luciole" extraPortals
+          &&
+            (host.config.xdg.portal.config.umbriel."org.freedesktop.impl.portal.FileChooser"
+              or null
+            ) == "luciole;gtk";
+        nautilus = lib.elem "nautilus" systemPackages;
         qt5 = qtPalette home.qt.qt5ctSettings;
         qt6 = qtPalette home.qt.qt6ctSettings;
       };
       wanted = {
         inherit (expected) noctalia hyprland session;
+        noctaliaService = expected.noctalia;
         noctaliaGreeter = expected.noctalia;
         tuigreet = expected.hyprland;
         recordingTool = expected.noctalia;
@@ -114,6 +132,9 @@ let
         umbrielSystem = expected.umbriel;
         umbrielConfig = expected.umbriel;
         umbrielPolkit = expected.umbriel;
+        luciole = useLuciole;
+        luciolePortal = useLuciole;
+        nautilus = !useLuciole;
         qt5 = expectedPalette "qt5ct";
         qt6 = expectedPalette "qt6ct";
       };
@@ -195,9 +216,35 @@ let
     assert !host.config.services.greetd.useTextGreeter;
     assert
       !lib.hasInfix "tuigreet" host.config.services.greetd.settings.default_session.command;
+    assert !host.config.programs.luciole.enable;
+    assert lib.elem "nautilus" (
+      map (
+        package: package.pname or package.name
+      ) host.config.environment.systemPackages
+    );
+    true;
+  umbrielWithoutNoctalia =
+    let
+      host = flake.nixosConfigurations.windows-vm1.extendModules {
+        modules = [
+          {
+            modules.desktop.environment = lib.mkForce "umbriel";
+            home-manager.users.woxQAQ.programs.noctalia.enable = lib.mkForce false;
+            home-manager.users.woxQAQ.xdg.configFile."umbriel/umbriel-hardware.toml".text =
+              "";
+          }
+        ];
+      };
+      systemPackages = map (
+        package: package.pname or package.name
+      ) host.config.environment.systemPackages;
+    in
+    assert !host.config.programs.luciole.enable;
+    assert !(lib.elem "luciole" systemPackages);
+    assert lib.elem "nautilus" systemPackages;
     true;
 in
 (lib.mapAttrs check environments)
 // {
-  inherit hyprlandWithNoctalia templateOwnership;
+  inherit hyprlandWithNoctalia templateOwnership umbrielWithoutNoctalia;
 }

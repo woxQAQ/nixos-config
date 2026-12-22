@@ -38,18 +38,18 @@ flowchart TB
 
 ## 模块与文件映射
 
-| 领域 | 关键文件 | 职责 |
-| --- | --- | --- |
-| Agenix（Linux） | `secrets/linux.nix`、`outputs/woxQAQ.nix`、`outputs/selfcloud.nix` | 使用主机 host key 解密；存在 `nix-access-tokens.age` 时自动挂载 `0440 root:wheel` 并写入 `nix.extraOptions` |
-| Agenix（macOS） | `secrets/darwin.nix`、`outputs/woxDarwin.nix`、`outputs/darwin-m1.nix` | 同上（`0440 root:staff`），并记录 `activate-agenix` launchd 日志 |
-| Nix 输入隔离 | `modules/public/system.nix` | 生成 `/etc/nix/inputs/*` 时显式 `removeAttrs inputs [ "secrets" ]` |
-| SSH 授权公钥 | `lib/ssh-keys.nix` | 集中维护允许登录各主机的用户 SSH 公钥（已移除 `root@woxMac`） |
-| SSH 服务端 | `modules/x86_64-linux/system/ssh.nix`、`modules/x86_64-linux/system/users.nix`、`modules/x86_64-linux/desktop/security.nix`、`hosts/selfcloud/default.nix`、`hosts/woxMac/default.nix`、`hosts/cua-vm/default.nix` | 统一禁用密码/键盘交互登录、禁 root、禁 `X11Forwarding`、限制 `AllowUsers` |
-| SSH 客户端 | `home/public/ssh.nix` | 全局 `IdentitiesOnly`、`AddKeysToAgent = "confirm 2h"`、`HashKnownHosts = true`、`ServerAliveInterval = 60`；`github.com` 优先 `~/.ssh/id_ed25519_github`（回退 `~/.ssh/id_ed25519`） |
-| GPG 与签名 | `home/public/gpg.nix`、`home/public/git.nix`、`modules/x86_64-linux/desktop/security.nix`、`modules/x86_64-linux/desktop/greetd.nix`、`modules/aarch64-darwin/security.nix` | 声明式 `gpg.conf` 与 `signing.key = "4E917344775115A2!"`；Linux 由系统 `programs.gnupg.agent`（`pinentry-qt`）管理，macOS 由 Home Manager `services.gpg-agent`（`pinentry_mac`）管理，缓存均为 30 分钟 / 最大 2 小时 |
-| Shell 集成 | `home/public/shell/zsh.nix`、`home/public/shell/nu/default.nix` | 交互式 TTY 下自动设置 `GPG_TTY`；不覆盖 `SSH_AUTH_SOCK`、不加载全局 `private.nu` |
-| GitHub CLI | `home/public/gh.nix` | 统一定义 `programs.gh`（`git_protocol = "ssh"`）与 `programs.gh-dash` |
-| 防泄漏闸门 | `outputs/dev/checks.nix` | `git-hooks` 启用 `gitleaks`，在 commit 阶段拦截明文密钥 |
+| 领域            | 关键文件                                                                                                                                                                                                           | 职责                                                                                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agenix（Linux） | `secrets/linux.nix`、`outputs/woxQAQ.nix`、`outputs/selfcloud.nix`                                                                                                                                                 | 使用主机 host key 解密；存在 `nix-access-tokens.age` 时自动挂载 `0440 root:wheel` 并写入 `nix.extraOptions`                                                                                                          |
+| Agenix（macOS） | `secrets/darwin.nix`、`outputs/woxDarwin.nix`、`outputs/darwin-m1.nix`                                                                                                                                             | 同上（`0440 root:staff`），并记录 `activate-agenix` launchd 日志                                                                                                                                                     |
+| Nix 输入隔离    | `modules/public/system.nix`                                                                                                                                                                                        | 生成 `/etc/nix/inputs/*` 时显式 `removeAttrs inputs [ "secrets" ]`                                                                                                                                                   |
+| SSH 授权公钥    | `lib/ssh-keys.nix`                                                                                                                                                                                                 | 集中维护允许登录各主机的用户 SSH 公钥（已移除 `root@woxMac`）                                                                                                                                                        |
+| SSH 服务端      | `modules/x86_64-linux/system/ssh.nix`、`modules/x86_64-linux/system/users.nix`、`modules/x86_64-linux/desktop/security.nix`、`hosts/selfcloud/default.nix`、`hosts/woxMac/default.nix`、`hosts/cua-vm/default.nix` | 统一禁用密码/键盘交互登录、禁 root、禁 `X11Forwarding`、限制 `AllowUsers`                                                                                                                                            |
+| SSH 客户端      | `home/public/ssh.nix`                                                                                                                                                                                              | 全局 `IdentitiesOnly`、`AddKeysToAgent = "confirm 2h"`、`HashKnownHosts = true`、`ServerAliveInterval = 60`；`github.com` 优先 `~/.ssh/id_ed25519_github`（回退 `~/.ssh/id_ed25519`）                                |
+| GPG 与签名      | `home/public/gpg.nix`、`home/public/git.nix`、`modules/x86_64-linux/desktop/security.nix`、`modules/x86_64-linux/desktop/greetd.nix`、`modules/aarch64-darwin/security.nix`                                        | 声明式 `gpg.conf` 与 `signing.key = "4E917344775115A2!"`；Linux 由系统 `programs.gnupg.agent`（`pinentry-qt`）管理，macOS 由 Home Manager `services.gpg-agent`（`pinentry_mac`）管理，缓存均为 30 分钟 / 最大 2 小时 |
+| Shell 集成      | `home/public/shell/zsh.nix`、`home/public/shell/nu/default.nix`                                                                                                                                                    | 交互式 TTY 下自动设置 `GPG_TTY`；不覆盖 `SSH_AUTH_SOCK`、不加载全局 `private.nu`                                                                                                                                     |
+| GitHub CLI      | `home/public/gh.nix`                                                                                                                                                                                               | 统一定义 `programs.gh`（`git_protocol = "ssh"`）与 `programs.gh-dash`                                                                                                                                                |
+| 防泄漏闸门      | `outputs/dev/checks.nix`                                                                                                                                                                                           | `git-hooks` 启用 `gitleaks`，在 commit 阶段拦截明文密钥                                                                                                                                                              |
 
 ## 四层凭据细则
 
@@ -106,11 +106,11 @@ in
 
 严格拆分为三类凭据，彻底淘汰全局 Classic PAT：
 
-| 用途 | 凭据类型 | 权限 | 存放位置 |
-| --- | --- | --- | --- |
-| Nix `flake` / API 限流（5000 req/h） | Fine-grained PAT（90 天） | 仅 Public Repositories (read-only)，0 写权限 | `nix-secrets/nix-access-tokens.age` |
-| 日常 `gh` CLI 与更新脚本 | OAuth Token | 默认最小 scope（`repo` / `read:org` / `gist`） | GNOME Keyring / macOS Keychain |
-| 服务器拉取私有 `nix-secrets`（可选） | Repository Deploy Key | `woxQAQ/nix-secrets` 单仓库只读 | 仅目标服务器本地 `~/.ssh/id_ed25519_nix_secrets` |
+| 用途                                 | 凭据类型                  | 权限                                           | 存放位置                                         |
+| ------------------------------------ | ------------------------- | ---------------------------------------------- | ------------------------------------------------ |
+| Nix `flake` / API 限流（5000 req/h） | Fine-grained PAT（90 天） | 仅 Public Repositories (read-only)，0 写权限   | `nix-secrets/nix-access-tokens.age`              |
+| 日常 `gh` CLI 与更新脚本             | OAuth Token               | 默认最小 scope（`repo` / `read:org` / `gist`） | GNOME Keyring / macOS Keychain                   |
+| 服务器拉取私有 `nix-secrets`（可选） | Repository Deploy Key     | `woxQAQ/nix-secrets` 单仓库只读                | 仅目标服务器本地 `~/.ssh/id_ed25519_nix_secrets` |
 
 ## 运维手册（Nushell）
 

@@ -1,4 +1,6 @@
 {
+  config,
+  lib,
   pkgs,
   ...
 }:
@@ -18,10 +20,12 @@
   #   package = pkgs.file-roller;
   # };
   # };
-  environment.systemPackages = with pkgs; [
-    nautilus
-    file-roller
-  ];
+  environment.systemPackages =
+    with pkgs;
+    [
+      file-roller
+    ]
+    ++ lib.optional (!config.programs.luciole.enable) nautilus;
   # GVfs spawns wsdd to discover SMB servers on the local network.
   systemd.user.services.gvfs-daemon.path = [ pkgs.wsdd ];
 

@@ -7,6 +7,7 @@
     ./xdg.nix
     ./fonts.nix
     ./greetd.nix
+    ./luciole.nix
     ./options.nix
     ./packages.nix
     ./security.nix

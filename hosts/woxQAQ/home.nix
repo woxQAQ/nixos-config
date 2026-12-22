@@ -49,6 +49,7 @@ in
   };
 
   home.packages = with pkgs; [
+    codiff
     # clash-nyanpasu
     netease-cloud-music-gtk
     # n8n

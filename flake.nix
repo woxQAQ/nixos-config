@@ -44,6 +44,11 @@
       # channels may not have yet.
     };
 
+    luciole = {
+      url = "github:noctalia-dev/luciole/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     neuve = {
       url = "github:woxQAQ/neuve";
       inputs.nixpkgs.follows = "nixpkgs";

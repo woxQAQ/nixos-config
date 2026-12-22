@@ -78,4 +78,3 @@ animations {
     // off
 }
 include optional=true "./noctalia.kdl"
-spawn-at-startup "noctalia"

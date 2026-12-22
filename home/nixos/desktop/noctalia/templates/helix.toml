@@ -13,9 +13,12 @@ inherits = "noctalia"
 "string.regexp" = "pink"
 "string.special" = "blue"
 "string.special.symbol" = "error"
-"string.special.path" = { fg = "blue", modifiers = ["underlined"] }
+"string.special.path" = "blue"
+"variable.parameter" = { fg = "maroon", modifiers = ["italic"] }
 "variable.builtin" = "error"
 "variable.other.member" = "blue"
+"label" = "teal"
+"punctuation.special" = "teal"
 "keyword" = "primary"
 "keyword.control.conditional" = { fg = "primary", modifiers = ["italic"] }
 "operator" = "teal"
@@ -25,16 +28,44 @@ inherits = "noctalia"
 "namespace" = { fg = "yellow", modifiers = ["italic"] }
 "special" = "blue"
 
+"markup.heading.1" = "error"
+"markup.heading.2" = "secondary"
+"markup.heading.3" = "yellow"
+"markup.heading.4" = "green"
+"markup.heading.5" = "teal"
+"markup.heading.6" = "primary"
+"markup.list" = "teal"
+"markup.list.unchecked" = "outline"
+"markup.list.checked" = "green"
+"markup.bold" = { fg = "error", modifiers = ["bold"] }
+"markup.italic" = { fg = "error", modifiers = ["italic"] }
+"markup.strikethrough" = { modifiers = ["crossed_out"] }
+"markup.link.url" = { fg = "blue", modifiers = ["italic", "underlined"] }
+"markup.link.text" = "primary"
+"markup.link.label" = "teal"
+"markup.raw" = "green"
+"markup.quote" = "pink"
+
+"diagnostic.deprecated" = { modifiers = ["crossed_out"] }
+
+rainbow = ["error", "secondary", "yellow", "green", "teal", "primary"]
+
 # The upstream "none" background is not a valid Helix color.
 "ui.background" = { fg = "onSurface", bg = "surface" }
+"ui.linenr" = { fg = "outlineVariant" }
 "ui.text.directory" = "blue"
 "ui.text.inactive" = "outline"
 "ui.selection" = { bg = "selection" }
 "ui.highlight" = { bg = "selection", modifiers = ["bold"] }
+"ui.cursor.match" = { fg = "secondary", modifiers = ["bold"] }
 "ui.cursor.primary" = { fg = "surface", bg = "cursor" }
+"ui.cursor.primary.normal" = { fg = "surface", bg = "cursor" }
+"ui.cursor.primary.insert" = { fg = "surface", bg = "green" }
+"ui.cursor.primary.select" = { fg = "surface", bg = "primary" }
 "ui.cursorline.primary" = { bg = "surfaceContainerLowest" }
 "ui.statusline.normal" = { fg = "surface", bg = "cursor", modifiers = ["bold"] }
 "ui.statusline.insert" = { fg = "surface", bg = "green", modifiers = ["bold"] }
+"ui.statusline.select" = { fg = "surface", bg = "primary", modifiers = ["bold"] }
 "ui.bufferline.active" = { fg = "primary", bg = "surface", underline = { color = "primary", style = "line" } }
 "ui.window" = "outline"
 
@@ -44,6 +75,7 @@ green = "{{ colors.terminal_normal_green.default.hex }}"
 yellow = "{{ colors.terminal_normal_yellow.default.hex }}"
 teal = "{{ colors.terminal_normal_cyan.default.hex }}"
 pink = "{{ colors.terminal_normal_magenta.default.hex }}"
+maroon = "{{ colors.terminal_bright_red.default.hex }}"
 cursor = "{{ colors.terminal_cursor.default.hex }}"
 selection = "{{ colors.terminal_normal_black.default.hex }}"
 

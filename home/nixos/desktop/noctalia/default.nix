@@ -54,6 +54,10 @@ in
       }
     )
     (lib.mkIf config.programs.noctalia.enable {
+      # Manage Noctalia as a user service so Home Manager's sd-switch restarts it
+      # automatically on package upgrades and config/template changes.
+      programs.noctalia.systemd.enable = true;
+
       catppuccin = lib.mapAttrs (
         name: opts:
         lib.mkIf (themedByNoctalia name) (
