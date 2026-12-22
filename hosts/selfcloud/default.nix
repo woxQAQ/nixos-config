@@ -4,6 +4,9 @@
   username,
   ...
 }:
+let
+  sshKeys = import ../../lib/ssh-keys.nix;
+in
 {
   imports = [
     ./hardware-configuration.nix
@@ -24,9 +27,8 @@
     home = "/home/${username}";
     isNormalUser = true;
     extraGroups = [ "wheel" ];
+    openssh.authorizedKeys.keys = sshKeys.allUserKeys;
   };
-  # Keep an interactive terminal for the encrypted agenix identity.
-  environment.variables.NIXOS_REBUILD_NO_SYSTEMD_RUN = "1";
 
   # Allow wheel users to push locally built closures over SSH (nix copy).
   nix.settings.trusted-users = [ "@wheel" ];
@@ -34,7 +36,6 @@
   networking.hostName = "selfcloud";
   time.timeZone = "Asia/Shanghai";
   services = {
-    openssh.enable = true;
     prometheus.exporters.node = {
       enable = true;
       openFirewall = true;

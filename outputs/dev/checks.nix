@@ -14,6 +14,7 @@
         settings.hooks = {
           # keep-sorted start block=yes
           actionlint.enable = true;
+          gitleaks.enable = true;
           statix.enable = true;
           treefmt.enable = true;
           # keep-sorted end

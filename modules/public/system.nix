@@ -26,7 +26,7 @@ in
       nameValuePair "nix/inputs/${name}" {
         source = input.outPath or input;
       }
-    ) inputs
+    ) (removeAttrs inputs [ "secrets" ])
     // optionalAttrs isLinux {
       "nixos".source = self;
     };

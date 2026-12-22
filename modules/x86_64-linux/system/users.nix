@@ -1,4 +1,8 @@
-{ username, ... }: {
+{ username, ... }:
+let
+  sshKeys = import ../../../lib/ssh-keys.nix;
+in
+{
   users.users.${username} = {
     home = "/home/${username}";
     isNormalUser = true;
@@ -14,17 +18,7 @@
       "kvm"
       "libvirtd"
     ];
-    openssh.authorizedKeys.keys =
-      let
-        nixos-woxQAQ = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIErm4Zne8GJFo8zrGYcAyhZqZQbkV4sMlj5k0D+CbelW srkmyk@woxQAQ";
-        darwin-machine = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHAVB5rGXF8TrlRrKwRwUGju/yrenIqy78osPf9itUkq root@woxMac";
-        darwin-woxQAQ = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHOoMXR0qWpbMU+39FsJ9zUiD7q8yGgpG7RYUc3tasPN woxqaq@woxMac";
-      in
-      [
-        nixos-woxQAQ
-        darwin-machine
-        darwin-woxQAQ
-      ];
+    openssh.authorizedKeys.keys = sshKeys.allUserKeys;
   };
   nix.settings.allowed-users = [ username ];
 }

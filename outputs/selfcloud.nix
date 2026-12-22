@@ -15,6 +15,7 @@ in
         hostname = name;
         nixos-modules = [
           ../hosts/${name}
+          ../modules/x86_64-linux/system/ssh.nix
           ../modules/public
           inputs.agenix.nixosModules.default
           inputs.disko.nixosModules.disko

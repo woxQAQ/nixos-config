@@ -1,21 +1,12 @@
 {
   nu_scripts,
   pkgs,
-  lib,
   config,
-  osConfig ? { },
   ...
 }:
 let
-  privateConfigEnabled = lib.hasAttrByPath [
-    "environment"
-    "etc"
-    "agenix/private.nu"
-  ] osConfig;
   baseConfig = # nu
     ''
-      # Only load the private module on hosts that provision it.
-      ${lib.optionalString privateConfigEnabled "source /etc/agenix/private.nu"}
       # completion
       const NU_LIB_DIRS = $NU_LIB_DIRS ++ ['${nu_scripts}' '${./custom_completions}']
       use custom-completions/git/git-completions.nu *
@@ -70,6 +61,10 @@ in
           | reduce --fold {} {|entry, vars| $vars | insert $entry.name $entry.value }
           | update PATH {|vars| $vars.PATH | split row (char esep) | uniq }
         )
+        let tty_res = (^${pkgs.coreutils}/bin/tty | complete)
+        if $tty_res.exit_code == 0 {
+          $env.GPG_TTY = ($tty_res.stdout | str trim)
+        }
       '';
     configFile.source = ./config.nu;
     plugins = with pkgs.nushellPlugins; [

@@ -12,7 +12,10 @@
 
         gh-markdown-preview
       ];
-      settings.prompt = "enabled";
+      settings = {
+        git_protocol = "ssh";
+        prompt = "enabled";
+      };
     };
 
     gh-dash = {

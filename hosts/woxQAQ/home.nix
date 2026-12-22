@@ -94,7 +94,4 @@ in
       noctaliaSettings;
   modules.noctalia.templateIds =
     (templates.builtin_ids or [ ]) ++ (templates.community_ids or [ ]);
-
-  programs.ssh.settings."github.com".IdentityFile =
-    "${config.home.homeDirectory}/.ssh/id_ed25519";
 }

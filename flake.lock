@@ -893,10 +893,10 @@
     "secrets": {
       "flake": false,
       "locked": {
-        "lastModified": 1791639251,
-        "narHash": "sha256-bIYyZEVBtIjvnoEpEpZv5mjreuLMX0xIPeI74TqMq9Q=",
+        "lastModified": 1797859565,
+        "narHash": "sha256-aLwbr6nxgFQpKaRP5JRsJBoQP+hFb8Nsyj5T3mrowY4=",
         "ref": "refs/heads/main",
-        "rev": "c696f0318416d71a998885ee6cd95047627a1023",
+        "rev": "1a8be9376b31b4822a496ef92e8f664452d5a029",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@github.com/woxQAQ/nix-secrets.git"

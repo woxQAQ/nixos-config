@@ -14,8 +14,9 @@ in
         username = name;
         hostname = name;
         nixos-modules = [
-          # Bootstrap without an agenix identity; restore secrets after rekeying.
+          inputs.agenix.nixosModules.default
           inputs.disko.nixosModules.disko
+          ../secrets/linux.nix
           ../hosts/${name}
           ../modules/x86_64-linux/system
           ../modules/x86_64-linux/desktop

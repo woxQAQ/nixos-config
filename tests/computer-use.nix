@@ -105,7 +105,7 @@ let
     noChinaTimeServers = true;
     vmGraphics = false;
     sshForwardLoopback = true;
-    authorizedKeysCount = 3;
+    authorizedKeysCount = 2;
     allowedTCPPorts = [ 22 ];
     hasMutableConfigCheck = false;
     userServices = map (_: true) userServices;

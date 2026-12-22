@@ -10,6 +10,9 @@
   username,
   ...
 }:
+let
+  sshKeys = import ../../lib/ssh-keys.nix;
+in
 {
   imports = [ "${modulesPath}/virtualisation/qemu-vm.nix" ];
 
@@ -54,6 +57,8 @@
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
       PermitRootLogin = "no";
+      X11Forwarding = false;
+      AllowUsers = [ username ];
     };
   };
 
@@ -61,11 +66,7 @@
     isNormalUser = true;
     home = "/home/${username}";
     extraGroups = [ "wheel" ];
-    openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIErm4Zne8GJFo8zrGYcAyhZqZQbkV4sMlj5k0D+CbelW srkmyk@woxQAQ"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHAVB5rGXF8TrlRrKwRwUGju/yrenIqy78osPf9itUkq root@woxMac"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHOoMXR0qWpbMU+39FsJ9zUiD7q8yGgpG7RYUc3tasPN woxqaq@woxMac"
-    ];
+    openssh.authorizedKeys.keys = sshKeys.allUserKeys;
   };
 
   security.sudo.wheelNeedsPassword = false;

@@ -12,6 +12,7 @@
     ./catppuccin.nix
     ./git.nix
     ./gh.nix
+    ./gpg.nix
     ./mutable-config.nix
     ./options.nix
     ./playwright.nix

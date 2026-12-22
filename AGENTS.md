@@ -56,7 +56,7 @@ Desktop configs live in `home/nixos/desktop/{environment}/`.
 
 **Multiple nixpkgs inputs**: Different channels for different packages (e.g., `nixpkgs-claude-code`, `nixpkgs-stable`) to allow independent version control.
 
-**Secret management**: Agenix with secrets in separate `secrets` input (private repo).
+**Secret management**: Agenix with secrets in separate `secrets` input (private repo). See `secrets/README.md` for the full credential architecture (agenix host keys, SSH hardening, GPG offline-master/subkey signing, GitHub token separation, and rotation runbooks).
 
 **Library functions**: `mylib.mkHost` (NixOS), `mylib.mkDarwin` (macOS), `mylib.scanPath`, `mylib.mkMutable`, `mylib.iswsl` in `lib/`.
 

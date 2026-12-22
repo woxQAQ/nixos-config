@@ -18,6 +18,9 @@ in
     bashrcExtra = # sh
       ''
         export PATH=$PATH:${localBin}:${goBin}:${npmBin}:${cargoBin}:${bunBin}
+        if [ -t 0 ]; then
+          export GPG_TTY=$(tty)
+        fi
       '';
   };
   programs.zsh = {
@@ -90,10 +93,9 @@ in
             print -n "\e]133;C\e\\"
         }
 
-        ${lib.optionalString config.services.gpg-agent.enable ''
-          gnupg_path=$(ls $XDG_RUNTIME_DIR/gnupg)
-          export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/gnupg/$gnupg_path/S.gpg-agent.ssh"
-        ''}
+        if [ -t 0 ]; then
+          export GPG_TTY=$(tty)
+        fi
         COMPLETION_LIST=(kubectl kind kubebuilder helm docker)
         for cmd in "$COMPLETION_LIST[@]"; do
           if command -v $cmd &> /dev/null; then

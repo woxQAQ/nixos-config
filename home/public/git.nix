@@ -1,49 +1,11 @@
 {
   username,
-  config,
   pkgs,
   lib,
   ...
 }:
 {
   programs = {
-    gh = {
-      enable = true;
-      extensions = with pkgs; [
-        gh-notify # notifications
-        gh-eco # explore the ecosystem
-        gh-cal # contributions calender terminal viewer
-        gh-poi # clean up local branches safely
-        gh-stack # stacked pull requests
-
-        gh-markdown-preview
-      ];
-      settings.prompt = "enabled";
-    };
-
-    gh-dash = {
-      enable = true;
-      settings = {
-        prSections = [
-          {
-            title = "Needs my review";
-            filters = "is:open review-requested:@me";
-          }
-          {
-            title = "My PRs";
-            filters = "is:open author:@me";
-          }
-          {
-            title = "Involved";
-            filters = "is:open involves:@me -author:@me";
-          }
-          {
-            title = "Stale";
-            filters = "is:open involves:@me updated:<{{ nowModify \"-14d\" }}";
-          }
-        ];
-      };
-    };
     lazygit = {
       enable = true;
       enableNushellIntegration = true;
@@ -75,7 +37,11 @@
       # git-lfs stays on PATH via modules/public/packages/core.nix.
       package = null;
     };
-    signing.format = "openpgp";
+    signing = {
+      format = "openpgp";
+      key = "4E917344775115A2!";
+      signByDefault = true;
+    };
     settings = {
       user = {
         name = if pkgs.stdenv.hostPlatform.isLinux then username else "woxQAQ";
@@ -101,11 +67,5 @@
         amend = "commit --amend -m";
       };
     };
-    includes = [
-      {
-        path = "${config.home.homeDirectory}/.gnupg/.gitconfig";
-      }
-    ];
-
   };
 }
