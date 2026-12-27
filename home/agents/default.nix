@@ -112,7 +112,6 @@ in
         pkgs.pnpm
         pkgs.devenv
         pkgs.neuve
-        agents.tuicr
         agents.rtk
       ]
       ++ lib.optionals (cfg.profile == "full") (

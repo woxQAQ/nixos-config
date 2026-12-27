@@ -1,9 +1,12 @@
 {
   lib,
+  llm-agents,
   pkgs,
   ...
 }:
 let
+  tuicr = llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.tuicr;
+
   # Packaging includes every upstream skill; this list controls agent exposure.
   enabledSkills = {
     anthropic = [ "frontend-design" ];
@@ -46,10 +49,14 @@ let
       ) enabledSkills
     )
     ++ [
-      # The skill ships with the CLI it documents.
+      # These skills ship with the CLIs they document.
       {
         name = "obelisk";
         path = "${pkgs.obelisk-cli}/share/skills/obelisk/obelisk";
+      }
+      {
+        name = "tuicr";
+        path = "${tuicr}/share/skills/tuicr/tuicr";
       }
       {
         name = "laned-review";
@@ -80,6 +87,7 @@ in
       ast-grep
       jscpd
       obelisk-cli
+      tuicr
     ];
     file = builtins.listToAttrs (
       lib.concatMap (
