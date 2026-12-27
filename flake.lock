@@ -997,11 +997,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797854675,
-        "narHash": "sha256-sApYuFGQBSdVUUPZLMSWJe7muewkPskyYRdZYUzZ0WA=",
+        "lastModified": 1797903407,
+        "narHash": "sha256-IJB9lSqPJZOrfp1aGWS3yyU6eGitcXKZNiRwO0hCR7w=",
         "owner": "woxQAQ",
         "repo": "t3code",
-        "rev": "46975acf200670368767a75f19aa9397996cb198",
+        "rev": "10469d8f28cf9ce42409d22f21314ffe07ff25bb",
         "type": "github"
       },
       "original": {

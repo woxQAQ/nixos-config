@@ -1,9 +1,9 @@
-# Mirror-first GitHub fetchers for in-tree packages and Home Manager modules.
-# Reads the shared mirror prefix list from ./github-mirrors.json so Nix builds
-# and Nushell update scripts stay in sync. Public GitHub release, raw, archive,
-# and git fetches try each mirror in order before falling back to upstream
-# github.com; authenticated fetches (netrcPhase != null) and non-GitHub URLs
-# are left untouched.
+# Mirror-first GitHub and npm registry fetchers for in-tree packages and Home
+# Manager modules. Reads the shared GitHub mirror prefix list from
+# ./github-mirrors.json so Nix builds and Nushell update scripts stay in sync.
+# Public GitHub release, raw, archive, git fetches, and registry.npmjs.org
+# tarballs try mirrors in order before falling back to upstream; authenticated
+# fetches (netrcPhase != null) and other URLs are left untouched.
 pkgs:
 let
   inherit (pkgs) lib;
@@ -11,6 +11,10 @@ let
   normalizePrefix = prefix: "${lib.removeSuffix "/" prefix}/";
 
   mirrors = map normalizePrefix (lib.importJSON ./github-mirrors.json);
+  npmRegistryUpstream = "https://registry.npmjs.org/";
+  npmMirrors = map normalizePrefix [
+    "https://registry.npmmirror.com/"
+  ];
 
   isGithubHttpUrl =
     url:
@@ -19,10 +23,17 @@ let
 
   isGithubGitUrl = url: lib.hasPrefix "https://github.com/" url;
 
+  isNpmRegistryUrl = url: lib.hasPrefix npmRegistryUpstream url;
+
   expandUrl =
     url:
     if isGithubHttpUrl url && mirrors != [ ] then
       (map (prefix: "${prefix}${url}") mirrors) ++ [ url ]
+    else if isNpmRegistryUrl url && npmMirrors != [ ] then
+      let
+        path = lib.removePrefix npmRegistryUpstream url;
+      in
+      (map (prefix: "${prefix}${path}") npmMirrors) ++ [ url ]
     else
       [ url ];
 
@@ -120,6 +131,7 @@ in
 {
   inherit
     mirrors
+    npmMirrors
     expandUrl
     expandUrls
     fetchurl

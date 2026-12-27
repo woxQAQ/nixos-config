@@ -50,6 +50,8 @@ in
 
       # In-tree packages from pkg/, exposed as pkgs.<name>.
       agent-skills = callPackage ../pkg/agent-skills { };
+      altserver-linux = callPackage ../pkg/altserver-linux { };
+      bb-desktop = callPackage ../pkg/bb-desktop { };
       chillroundf = callPackage ../pkg/chillroundf { };
       codiff = callPackage ../pkg/codiff { };
       computer-use-linux = callPackage ../pkg/computer-use-linux { };

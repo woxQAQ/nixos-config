@@ -33,6 +33,9 @@ in
   nix = with lib; {
     package = pkgs.nixVersions.latest;
     nixPath = [ "nixpkgs=${inputs.nixpkgs}" ];
+    # Route sandboxed fetchPnpmDeps FODs through npmmirror instead of npmjs.
+    # Passed to nix-daemon on both NixOS (systemd) and Darwin (launchd).
+    envVars.NIX_NPM_REGISTRY = lib.mkDefault "https://registry.npmmirror.com";
     registry = pipe inputs [
       (filterAttrs (_: isType "flake"))
       (mapAttrs (_: flake: { inherit flake; }))

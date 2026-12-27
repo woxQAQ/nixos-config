@@ -91,7 +91,7 @@ in
 ### 2. SSH 体系
 
 - **登录访问**：仅 `lib/ssh-keys.nix` 中列出的设备用户公钥允许 SSH 登录 NixOS 主机与 `cua-vm`。
-- **SSH Agent**：桌面环境使用 OpenSSH `ssh-agent`（禁用 `gcr-ssh-agent` 与 `gpg-agent` SSH 支持，避免 `SSH_AUTH_SOCK` 冲突）；`AddKeysToAgent = "confirm 2h"` 要求每次使用私钥前弹出确认，且 2 小时后自动过期。
+- **SSH Agent**：桌面环境使用 OpenSSH `ssh-agent`（禁用 `gcr-ssh-agent` 与 `gpg-agent` SSH 支持，避免 `SSH_AUTH_SOCK` 冲突）；`AddKeysToAgent = "confirm 2h"` 要求每次使用私钥前弹出确认，且 2 小时后自动过期。确认弹窗由 `programs.ssh.askPassword` 指定的 `gcr4-ssh-askpass` 提供（`enableAskPassword = true`；纯 Wayland 主机 `xserver.enable = false` 会让 NixOS 默认导出空 `SSH_ASKPASS`，导致 agent 报 `agent refused operation`）。
 - **GitHub 认证**：每台主机在本地生成独立的 `~/.ssh/id_ed25519_github` 并单独注册到 GitHub Authentication Keys。
 
 ### 3. GPG 签名体系

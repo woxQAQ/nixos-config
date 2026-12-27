@@ -26,6 +26,11 @@
       "conflict": "{{ colors.terminal_normal_magenta.light.hex }}",
       "untracked": "{{ colors.terminal_normal_cyan.light.hex }}"
     },
+    "diff": {
+      "modified": "{{ colors.terminal_normal_blue.light.hex }}",
+      "added": "{{ colors.terminal_normal_green.light.hex }}",
+      "deleted": "{{ colors.error.light.hex }}"
+    },
     "syntax": {
       "text": "{{ colors.on_surface.light.hex }}",
       "keyword": "{{ colors.primary.light.hex }}",
@@ -36,7 +41,17 @@
       "function": "{{ colors.terminal_normal_blue.light.hex }}",
       "decorator": "{{ colors.terminal_normal_magenta.light.hex }}",
       "property": "{{ colors.terminal_normal_cyan.light.hex }}",
-      "interpolation": "{{ colors.error.light.hex }}"
+      "interpolation": "{{ colors.error.light.hex }}",
+      "variable": "{{ colors.on_surface.light.hex }}",
+      "parameter": "{{ colors.terminal_bright_red.light.hex }}",
+      "constant": "{{ colors.secondary.light.hex }}",
+      "namespace": "{{ colors.terminal_normal_yellow.light.hex }}",
+      "builtin": "{{ colors.error.light.hex }}",
+      "operator": "{{ colors.terminal_normal_cyan.light.hex }}",
+      "tag": "{{ colors.terminal_normal_blue.light.hex }}",
+      "attribute": "{{ colors.terminal_normal_yellow.light.hex }}",
+      "escape": "{{ colors.terminal_normal_magenta.light.hex }}",
+      "macro": "{{ colors.terminal_bright_magenta.light.hex }}"
     },
     "ansi": {
       "black": "{{ colors.terminal_normal_black.light.hex }}",

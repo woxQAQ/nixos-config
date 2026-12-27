@@ -17,6 +17,7 @@ let
     "grok"
     # "amp"
     # "amp-desktop"
+    "dsh"
     "claude-code"
     "antigravity-cli"
   ];
@@ -117,6 +118,7 @@ in
       ++ lib.optionals (cfg.profile == "full") (
         [
           agents.antigravity-hub
+          pkgs.bb-desktop
           (pkgs.t3code-desktop.override {
             t3code = pkgs.t3code.override {
               providerPackages = map (name: agents.${name}) providerNames;

@@ -10,9 +10,15 @@ let
   linuxPkgs = linuxHost.pkgs;
   darwinPkgs = darwinHost.pkgs;
   mirrorLib = (import ../lib { inherit lib; }).mkGithubMirror linuxPkgs;
-  inherit (mirrorLib) mirrors;
+  inherit (mirrorLib) mirrors npmMirrors;
 
   expectedFor = url: (map (prefix: "${prefix}${url}") mirrors) ++ [ url ];
+  expectedNpmFor =
+    url:
+    let
+      path = lib.removePrefix "https://registry.npmjs.org/" url;
+    in
+    (map (prefix: "${prefix}${path}") npmMirrors) ++ [ url ];
 
   inherit (linuxPkgs) magpie maka;
   magpieUrl = "https://github.com/yetone/magpie/releases/download/v${magpie.version}/magpie-linux-amd64";
@@ -48,6 +54,10 @@ let
   vanillaMagpieSrc = linuxPkgs.fetchurl {
     url = magpieUrl;
     hash = magpie.src.outputHash;
+  };
+  vanillaMakaSrc = linuxPkgs.fetchurl {
+    url = makaUrl;
+    hash = maka.src.outputHash;
   };
   vanillaMaaSrc = linuxPkgs.fetchFromGitHub {
     owner = "MaaAssistantArknights";
@@ -106,10 +116,16 @@ in
     assert magpie.icon.url == magpieIconUrl;
     true;
 
-  nonGithubUntouched =
+  npmFetchurl =
+    assert maka.src.urls == expectedNpmFor makaUrl;
+    assert maka.src.url == makaUrl;
+    assert lib.elem "--connect-timeout" maka.src.curlOptsList;
+    assert maka.src.outPath == vanillaMakaSrc.outPath;
+    true;
+
+  nonMirroredUntouched =
     assert delta.src.urls == [ deltaUrl ];
     assert !(lib.elem "--connect-timeout" delta.src.curlOptsList);
-    assert maka.src.urls == [ makaUrl ];
     true;
 
   fetchFromGitHubTarball =

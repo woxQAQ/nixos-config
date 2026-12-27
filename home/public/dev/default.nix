@@ -13,10 +13,12 @@
     pnpm
     nodejs_24
     oxfmt
+    oxlint
     bun
     pandoc
     typst
     mdbook
+    vue-language-server
 
     ### C/C++
     # clang

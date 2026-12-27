@@ -65,20 +65,20 @@ let
       url =
         version:
         "https://github.com/nkzw-tech/codiff/releases/download/v${version}/codiff_${version}_amd64.deb";
-      hash = "sha256-wRLX4e8VlepjvrnTtWabpSwDB4S9DwSKiqwXhGXKKRI=";
+      hash = "sha256-pfSUKij8kLVMmeHWwKQIG/CYm6dWdDJRDXhtrf0m/Bk=";
     };
     aarch64-darwin = {
       url =
         version:
         "https://github.com/nkzw-tech/codiff/releases/download/v${version}/Codiff-darwin-arm64-${version}.zip";
-      hash = "sha256-bTkG5/HAqJwGafzgDQJ96QBJuQMYFbAdsCbcbXkGIUg=";
+      hash = "sha256-mBvayp3yrPyjqz/A9iYaAGlNtVJWfLjSUBSNFO+aQtE=";
     };
   };
   platform = platforms.${system} or (throw "Unsupported system: ${system}");
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "codiff";
-  version = "1.25.0";
+  version = "2.5.2";
 
   src = fetchurl {
     url = platform.url finalAttrs.version;

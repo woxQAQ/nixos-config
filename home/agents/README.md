@@ -12,7 +12,7 @@ use llm-agents flake to apply agent.
 
 - t3code
 - maka
-- bb(cli)
+- bb(cli / desktop)
 
 ## Layout
 
