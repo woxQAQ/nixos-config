@@ -17,7 +17,6 @@ let
     "grok"
     # "amp"
     # "amp-desktop"
-    "dsh"
     "claude-code"
     "antigravity-cli"
   ];
@@ -99,6 +98,7 @@ let
 in
 {
   imports = [
+    ./dsh.nix
     ./skills.nix
     ./options.nix
     ./pi
@@ -119,6 +119,7 @@ in
         [
           agents.antigravity-hub
           pkgs.bb-desktop
+          agents.orca
           (pkgs.t3code-desktop.override {
             t3code = pkgs.t3code.override {
               providerPackages = map (name: agents.${name}) providerNames;
