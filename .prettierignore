@@ -1,0 +1,3 @@
+# Noctalia rewrites these files through Home Manager symlinks.
+hosts/woxQAQ/configs/noctalia-settings.toml
+home/agents/pi/themes/noctalia.json

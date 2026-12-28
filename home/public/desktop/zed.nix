@@ -5,7 +5,17 @@
   ...
 }:
 let
+  inherit (lib) getExe getExe';
   cfg = config.modules.public.zed;
+
+  # An explicit binary path bypasses Zed's adapter, including its default arguments.
+  command = path: arguments: { inherit path arguments; };
+  stdio = path: command path [ "--stdio" ];
+  vscodeServer =
+    language:
+    stdio (
+      getExe' pkgs.vscode-langservers-extracted "vscode-${language}-language-server"
+    );
 in
 {
   config = lib.mkIf cfg.enable {
@@ -241,15 +251,66 @@ in
           };
         };
         lsp = {
-          nixd = {
-            settings = {
-              diagnostic = {
-                suppress = [
-                  "sema-extra-with"
-                ];
-              };
-            };
+          bash-language-server.binary = command (getExe pkgs.bash-language-server) [
+            "start"
+          ];
+          buf.binary = command (getExe pkgs.buf) [
+            "lsp"
+            "serve"
+          ];
+          clangd.binary.path = getExe' pkgs.clang-tools "clangd";
+          color-lsp.binary.path = getExe pkgs.color-lsp;
+          docker-language-server.binary = command (getExe pkgs.docker-language-server) [
+            "start"
+            "--stdio"
+          ];
+          dockerfile-language-server.binary = stdio (
+            getExe pkgs.dockerfile-language-server
+          );
+          eslint.binary = vscodeServer "eslint";
+          gopls.binary = command (getExe pkgs.gopls) [ "-mode=stdio" ];
+          helm = {
+            binary = command (getExe pkgs.helm-ls) [ "serve" ];
+            settings.yamlls.path = getExe pkgs.yaml-language-server;
           };
+          # Let the Java extension supply per-worktree data directories and JVM arguments.
+          jdtls.settings = {
+            data_directory = "${config.xdg.cacheHome}/zed/jdtls";
+            jdtls_launcher = getExe pkgs.jdt-language-server;
+            lombok_jar = "${pkgs.lombok}/share/java/lombok.jar";
+          };
+          json-language-server.binary = vscodeServer "json";
+          just-lsp.binary.path = getExe pkgs.just-lsp;
+          lemminx.binary.path = getExe pkgs.lemminx;
+          lua-language-server.binary.path = getExe pkgs.lua-language-server;
+          nixd = {
+            binary.path = getExe pkgs.nixd;
+            settings.diagnostic.suppress = [ "sema-extra-with" ];
+          };
+          nu.binary = command (getExe config.programs.nushell.package) [ "--lsp" ];
+          package-version-server.binary.path = getExe pkgs.package-version-server;
+          prisma-language-server.binary = stdio (getExe pkgs.prisma-language-server);
+          protols.binary.path = getExe pkgs.protols;
+          pyright.binary = stdio (getExe' pkgs.pyright "pyright-langserver");
+          roslyn.binary = command (getExe pkgs.roslyn-ls) [
+            "--stdio"
+            "--autoLoadProjects"
+          ];
+          rust-analyzer.binary.path = getExe pkgs.rust-analyzer;
+          svelte-language-server.binary = stdio (getExe pkgs.svelte-language-server);
+          tailwindcss-language-server.binary = stdio (
+            getExe pkgs.tailwindcss-language-server
+          );
+          taplo.binary = command (getExe pkgs.taplo) [
+            "lsp"
+            "stdio"
+          ];
+          terraform-ls.binary = command (getExe pkgs.terraform-ls) [ "serve" ];
+          vscode-css-language-server.binary = vscodeServer "css";
+          vscode-html-language-server.binary = vscodeServer "html";
+          vtsls.binary = stdio (getExe pkgs.vtsls);
+          vue-language-server.binary = stdio (getExe pkgs.vue-language-server);
+          yaml-language-server.binary = stdio (getExe pkgs.yaml-language-server);
         };
         telemetry = {
           diagnostics = true;
