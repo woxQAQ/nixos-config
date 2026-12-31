@@ -31,16 +31,19 @@ let
           "storage-directories.service"
         ];
       });
+  # Keep all /mnt/data/1000 subdirectories owned by ${username} so
+  # systemd-tmpfiles never crosses a non-root UID transition; shared services
+  # such as suwayomi write to manga via the `users` group (setgid + default ACL).
   storageDirectories = pkgs.writeText "selfcloud-storage-tmpfiles.conf" ''
     d /mnt/data 0755 ${username} users -
     d /mnt/data/1000 0755 ${username} users -
     d /mnt/data/1000/videos 0755 ${username} users -
     d /mnt/data/1000/data 0755 ${username} users -
     d /mnt/data/1000/sftpgo 0755 ${username} users -
-    d /mnt/data/1000/manga 2775 suwayomi users -
-    d /mnt/data/1000/manga/downloads 2775 suwayomi users -
-    d /mnt/data/1000/manga/local 2775 suwayomi users -
-    d /mnt/data/1000/manga/backups 2775 suwayomi users -
+    d /mnt/data/1000/manga 2775 ${username} users -
+    d /mnt/data/1000/manga/downloads 2775 ${username} users -
+    d /mnt/data/1000/manga/local 2775 ${username} users -
+    d /mnt/data/1000/manga/backups 2775 ${username} users -
     a /mnt/data/1000 - - - - group::r-x,default:group::r-x
     a /mnt/data/1000/videos - - - - group::r-x,default:group::r-x
     a /mnt/data/1000/data - - - - group::r-x,default:group::r-x
