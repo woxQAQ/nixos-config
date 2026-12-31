@@ -54,6 +54,13 @@
           "valid users" = username;
           "oplocks" = "yes";
         };
+        "manga" = {
+          path = "/mnt/data/1000/manga";
+          browseable = "yes";
+          "read only" = "no";
+          "valid users" = username;
+          "oplocks" = "yes";
+        };
       };
     };
     samba-wsdd = {

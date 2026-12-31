@@ -20,6 +20,7 @@ let
         "samba-smbd"
         "jellyfin"
         "sftpgo"
+        "suwayomi-server"
       ]
       (_: {
         unitConfig.RequiresMountsFor = [ "/mnt/data" ];
@@ -36,9 +37,17 @@ let
     d /mnt/data/1000/videos 0755 ${username} users -
     d /mnt/data/1000/data 0755 ${username} users -
     d /mnt/data/1000/sftpgo 0755 ${username} users -
+    d /mnt/data/1000/manga 2775 suwayomi users -
+    d /mnt/data/1000/manga/downloads 2775 suwayomi users -
+    d /mnt/data/1000/manga/local 2775 suwayomi users -
+    d /mnt/data/1000/manga/backups 2775 suwayomi users -
     a /mnt/data/1000 - - - - group::r-x,default:group::r-x
     a /mnt/data/1000/videos - - - - group::r-x,default:group::r-x
     a /mnt/data/1000/data - - - - group::r-x,default:group::r-x
+    a /mnt/data/1000/manga - - - - group::rwx,default:group::rwx
+    a /mnt/data/1000/manga/downloads - - - - group::rwx,default:group::rwx
+    a /mnt/data/1000/manga/local - - - - group::rwx,default:group::rwx
+    a /mnt/data/1000/manga/backups - - - - group::rwx,default:group::rwx
   '';
 
   storageAlert = pkgs.writeShellScript "storage-alert" ''

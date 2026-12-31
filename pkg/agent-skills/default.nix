@@ -74,6 +74,13 @@ let
     rev = "8da1f030185bdfe8471220585162991eaeb970e9";
     hash = "sha256-JMqlCRVEAfwG1TLMDpnamznkBfkmX6e2XyETTTH/TSE=";
   };
+
+  tempadDev = fetchFromGitHub {
+    owner = "ecomfe";
+    repo = "tempad-dev";
+    rev = "e2970eb7a340f4689f0f3c81faa42116c94dce92";
+    hash = "sha256-hZh8Xm0bOIYvMu+1PJDpcZYTbUvqTotW7/LMrlMO81c=";
+  };
 in
 stdenvNoCC.mkDerivation {
   pname = "agent-skills";
@@ -96,7 +103,8 @@ stdenvNoCC.mkDerivation {
       mattpocock=${mattPocockSkills}/skills \
       pstack=${pstack}/skills \
       sorrycc=${sorryccSkills}/skills \
-      stop-slop=${stopSlop}
+      stop-slop=${stopSlop} \
+      tempad-dev=${tempadDev}/agent-plugin/targets/standard/skills
 
     runHook postInstall
   '';

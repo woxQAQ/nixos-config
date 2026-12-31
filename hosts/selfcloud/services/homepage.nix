@@ -106,6 +106,13 @@ in
               siteMonitor = "http://127.0.0.1:${toString config.services.gitea.settings.server.HTTP_PORT}/";
             };
           }
+          {
+            Suwayomi = {
+              href = "https://suwayomi.selfcloud.lan/";
+              description = "漫画追更与阅读";
+              siteMonitor = "http://127.0.0.1:${toString config.services.suwayomi-server.settings.server.port}/";
+            };
+          }
         ];
       }
       {

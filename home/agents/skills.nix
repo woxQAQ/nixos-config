@@ -62,6 +62,10 @@ let
         name = "laned-review";
         path = ./skills/laned-review;
       }
+      {
+        name = "deslopify";
+        path = ./skills/deslopify;
+      }
     ];
   skillNames = map (skill: skill.name) selectedSkills;
   skillPath = [

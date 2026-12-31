@@ -6,6 +6,7 @@
     ./qbittorrent.nix
     ./sftpgo.nix
     ./gitea.nix
+    ./suwayomi.nix
     ./homepage.nix
     ./caddy.nix
   ];

@@ -5,6 +5,110 @@
 }:
 let
   dshWox = dsh-wox.packages.${pkgs.stdenv.hostPlatform.system};
+  yamlFormat = pkgs.formats.yaml { };
+
+  # Build a configuration-only DSH bundle derivation from a Cordis loader patch.
+  mkPatchBundle =
+    {
+      pname,
+      version ? "0.1.0",
+      title,
+      titleZh ? title,
+      description,
+      descriptionZh ? description,
+      patch,
+    }:
+    let
+      packageJson = pkgs.writeText "${pname}-package.json" (
+        builtins.toJSON {
+          name = pname;
+          inherit version description;
+          private = true;
+          type = "module";
+          exports = {
+            "./package.json" = "./package.json";
+            "./locale/*.json" = "./locale/*.json";
+          };
+          files = [
+            "cordis.patch.yml"
+            "locale/*.json"
+          ];
+          dsh.bundle.patch = "./cordis.patch.yml";
+        }
+      );
+      patchFile = yamlFormat.generate "${pname}-cordis.patch.yml" patch;
+      localeEn = pkgs.writeText "${pname}-en.json" (
+        builtins.toJSON {
+          meta = {
+            inherit title description;
+          };
+        }
+      );
+      localeZh = pkgs.writeText "${pname}-zh.json" (
+        builtins.toJSON {
+          meta = {
+            title = titleZh;
+            description = descriptionZh;
+          };
+        }
+      );
+    in
+    pkgs.runCommand "${pname}-${version}" { } ''
+      mkdir -p "$out/locale"
+      cp "${packageJson}" "$out/package.json"
+      cp "${patchFile}" "$out/cordis.patch.yml"
+      cp "${localeEn}" "$out/locale/en.json"
+      cp "${localeZh}" "$out/locale/zh.json"
+    '';
+
+  tempadDevSkills = pkgs.linkFarm "dsh-mcp-tempad-dev-skills" (
+    map
+      (name: {
+        inherit name;
+        path = "${pkgs.agent-skills}/share/skills/agent-skills/tempad-dev/${name}";
+      })
+      [
+        "figma-design-to-code"
+        "design-in-figma"
+      ]
+  );
+
+  dshMcpTempadDev = mkPatchBundle {
+    pname = "dsh-mcp-tempad-dev";
+    title = "TemPad Dev MCP";
+    description = "Connects the TemPad Dev MCP server over stdio and exposes its Figma skills in DSH.";
+    descriptionZh = "通过 stdio 接入 TemPad Dev MCP 服务器，并仅在 DSH 中挂载其 Figma skills。";
+    patch = [
+      {
+        insert = [
+          {
+            id = "mcp-tempad-dev";
+            name = "@deepseek-ai/dsh-mcp-client";
+            config = {
+              serverName = "tempad-dev";
+              transport = "stdio";
+              command = "npx";
+              args = [
+                "-y"
+                "@tempad-dev/mcp@latest"
+                "--runtime-updates=stable"
+              ];
+            };
+          }
+          {
+            id = "skill-tempad-dev";
+            name = "@deepseek-ai/dsh-skill-filesystem";
+            config = {
+              providerName = "tempad-dev";
+              includeDefaultRoots = false;
+              bundledSkillDir = "${tempadDevSkills}";
+              watch = false;
+            };
+          }
+        ];
+      }
+    ];
+  };
 in
 {
 
@@ -32,6 +136,7 @@ in
         dshWox.dsh-diff-fast
         dshWox.dsh-session-switch-fast
         dshWox.dsh-composer-markdown
+        dshMcpTempadDev
       ];
     };
   };

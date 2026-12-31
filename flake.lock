@@ -155,10 +155,10 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1798435838,
-        "narHash": "sha256-DM1Y5LtFm1S7hWWSYsUhVbZpaJf59OKTQBl58t/2SA8=",
+        "lastModified": 1798610215,
+        "narHash": "sha256-asOIisnuYVbzVOLWwX/2uEGJlNmGXeuqWsNBN+SHXCI=",
         "ref": "refs/heads/main",
-        "rev": "6167ecb1dba4c11905ebaa5ca54e532dad0e7e42",
+        "rev": "656d37dca7a0531ef78a287c464fb6029c1f70e0",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@github.com/woxQAQ/dsh-wox.git"

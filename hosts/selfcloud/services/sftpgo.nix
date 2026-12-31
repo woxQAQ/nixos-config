@@ -17,6 +17,7 @@
       "/mnt/data/1000/sftpgo"
       "/mnt/data/1000/data"
       "/mnt/data/1000/videos"
+      "/mnt/data/1000/manga"
     ];
     settings = {
       data_provider = {

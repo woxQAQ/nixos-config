@@ -32,6 +32,10 @@ in
         reverse_proxy 127.0.0.1:8096
       '';
 
+      "suwayomi.selfcloud.lan".extraConfig = ''
+        reverse_proxy 127.0.0.1:${toString config.services.suwayomi-server.settings.server.port}
+      '';
+
       "qbittorrent.selfcloud.lan".extraConfig = ''
         # Keep Host, Origin and Referer consistent for qBittorrent's CSRF checks.
         reverse_proxy 127.0.0.1:8080
