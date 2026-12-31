@@ -7,6 +7,7 @@
     ./input-remapper.nix
     ./niri
     ./noctalia
+    ./outputs.nix
     ./umbriel
     # keep-sorted end
   ];

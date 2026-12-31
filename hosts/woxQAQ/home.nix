@@ -80,13 +80,28 @@ in
   xdg.dataFile."applications/magpie.desktop".source =
     "${pkgs.magpie}/share/applications/magpie.desktop";
 
-  xdg.configFile."niri/niri-hardware.kdl".source =
-    mylib.mkMutable dotfilesDir config
-      ./configs/niri-hardware.kdl;
-
-  xdg.configFile."umbriel/umbriel-hardware.toml".source =
-    mylib.mkMutable dotfilesDir config
-      ./configs/umbriel-hardware.toml;
+  modules.desktop.outputs = {
+    align = "top";
+    items = [
+      {
+        name = "HDMI-A-2";
+        mode = "1920x1080@144.000";
+        scale = 1.25;
+        transform = "270";
+      }
+      {
+        name = "DP-4";
+        mode = "2560x1440@179.998";
+        scale = 1.25;
+        focusAtStartup = true;
+      }
+      {
+        name = "DP-3";
+        mode = "2560x1440@144.000";
+        scale = 1.25;
+      }
+    ];
+  };
 
   # Noctalia v5 writes GUI-managed state to settings.toml; it follows the
   # symlink and writes through to this repo file, like v4's settings.json.

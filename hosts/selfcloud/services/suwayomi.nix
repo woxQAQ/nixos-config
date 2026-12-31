@@ -64,6 +64,28 @@ in
     IOSchedulingClass = "idle";
   };
 
+  # Suwayomi 2.4 syncs store URLs on startup but leaves the extension index
+  # empty until fetchExtensions runs. Keep network failures off the main unit.
+  systemd.services.suwayomi-refresh-extensions = {
+    description = "Refresh Suwayomi extension indexes";
+    wantedBy = [ "suwayomi-server.service" ];
+    after = [ "suwayomi-server.service" ];
+    partOf = [ "suwayomi-server.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      DynamicUser = true;
+      TimeoutStartSec = "2min";
+    };
+    script = ''
+      set -o pipefail
+      ${pkgs.curl}/bin/curl --fail --silent --show-error \
+        --retry 12 --retry-delay 2 --retry-connrefused --max-time 60 \
+        --json '{"query":"mutation { fetchExtensions(input: {}) { __typename } }"}' \
+        http://127.0.0.1:${toString config.services.suwayomi-server.settings.server.port}/api/graphql \
+        | ${pkgs.jq}/bin/jq -e 'if .errors then error(.errors | tostring) else .data.fetchExtensions != null end'
+    '';
+  };
+
   assertions = [
     {
       assertion = config.services.suwayomi-server.settings.server.port != 8080;
