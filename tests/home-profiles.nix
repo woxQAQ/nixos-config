@@ -62,7 +62,11 @@ let
         neovim = home.programs.nixvim.enable;
         helix = home.programs.helix.enable;
         playwright = home.modules.public.playwright.enable;
-        cloudNative = home.modules.public.cloud-native.enable;
+        cloudNative = home.modules.public.cloud-native.enable or false;
+        kubectl = lib.elem "kubectl" packages;
+        k9s = home.programs.k9s.enable && lib.elem "k9s" packages;
+        kubecolor = home.programs.kubecolor.enable && lib.elem "kubecolor" packages;
+        kubectlAlias = home.programs.zsh.shellAliases.k or null;
         tuios = home.modules.public.tuios.enable;
         ffmpeg = lib.elem "ffmpeg-full" packages;
         imagemagick = lib.elem "imagemagick" packages;
@@ -91,6 +95,10 @@ let
         rust = expected.developer;
         node = expected.developer;
         direnv = expected.developer;
+        kubectl = expected.cloudNative;
+        k9s = expected.cloudNative;
+        kubecolor = expected.cloudNative;
+        kubectlAlias = if expected.cloudNative then "kubectl" else null;
         dbeaver = expected.workstation;
         ffmpeg = expected.workstation;
         imagemagick = expected.workstation;
@@ -156,6 +164,25 @@ let
 in
 lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
 // {
+  systemEditor =
+    let
+      checkEditor =
+        settings: installed: editor:
+        let
+          host = hosts.selfcloud.extendModules {
+            modules = [ { modules.public.systemHelix = settings; } ];
+          };
+          inherit (host.config.environment) systemPackages variables;
+        in
+        assert (lib.elem host.pkgs.helix systemPackages) == installed;
+        assert variables.EDITOR == editor && variables.VISUAL == editor;
+        assert !host.config.home-manager.users.woxQAQ.programs.helix.enable;
+        true;
+    in
+    assert checkEditor { } true "hx";
+    assert checkEditor { defaultEditor = false; } true "nvim";
+    assert checkEditor { enable = lib.mkForce false; } false "nvim";
+    true;
   developerServer =
     assert lib.all (package: lib.elem package serverPackages) [
       "pi"

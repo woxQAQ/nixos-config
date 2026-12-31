@@ -14,6 +14,8 @@ let
     ;
 
   cfg = config.modules.hardware.controllers;
+  remap = cfg.playstation.remap;
+  control = lib.getExe' config.services.input-remapper.package "input-remapper-control";
 
   # hid-playstation exposes the DualSense touchpad as a standalone evdev
   # node (ID_INPUT_TOUCHPAD), which libinput drives as a second pointer.
@@ -24,15 +26,15 @@ let
   dualsenseTouchpadRemap = pkgs.writeShellScriptBin "dualsense-touchpad-remap" ''
     set -euo pipefail
 
-    group="Sony Interactive Entertainment DualSense Wireless Controller"
-    preset="touchpad-click"
+    group=${lib.escapeShellArg remap.group}
+    preset=${lib.escapeShellArg remap.preset}
 
     case "''${1:-on}" in
       on)
-        exec input-remapper-control --command start --device "$group" --preset "$preset"
+        exec ${control} --command start --device "$group" --preset "$preset"
         ;;
       off)
-        exec input-remapper-control --command stop --device "$group"
+        exec ${control} --command stop --device "$group"
         ;;
       *)
         echo "usage: dualsense-touchpad-remap [on|off]" >&2
@@ -57,10 +59,23 @@ in
           (and leaks into games as mouse activity).
         - "remap": input-remapper grabs the controller so the touchpad click
           reaches games as a gamepad button (BTN_SOUTH) and the pointer
-          noise disappears. Enable per-session with
-          `dualsense-touchpad-remap`; while active the touchpad cannot act
-          as a desktop pointer either.
+          noise disappears. The preset autoloads on hotplug. Use
+          `dualsense-touchpad-remap off` to restore pointer input.
       '';
+    };
+    # Share the exact input-remapper device and preset with Home Manager.
+    playstation.remap = mkOption {
+      internal = true;
+      readOnly = true;
+      type = types.nullOr (types.attrsOf types.str);
+      default =
+        if cfg.playstation.enable && cfg.playstation.dualsenseTouchpad == "remap" then
+          {
+            group = "Sony Interactive Entertainment DualSense Wireless Controller";
+            preset = "touchpad-click";
+          }
+        else
+          null;
     };
     joycon.enable = mkEnableOption "joycond support for Nintendo Joy-Con/Switch Pro controllers";
   };
@@ -71,9 +86,9 @@ in
     })
     (mkIf cfg.playstation.enable {
       services.udev.packages = [ pkgs.game-devices-udev-rules ];
-      environment.systemPackages = [ dualsenseTouchpadRemap ];
     })
-    (mkIf (cfg.playstation.enable && cfg.playstation.dualsenseTouchpad == "remap") {
+    (mkIf (remap != null) {
+      environment.systemPackages = [ dualsenseTouchpadRemap ];
       # The injection daemon grabs the DualSense evdev group and creates the
       # virtual BTN_SOUTH device; user preset lives in home-manager
       # (desktop/input-remapper.nix). The udev autoload rule fires on
@@ -95,7 +110,7 @@ in
         partOf = [ "graphical-session.target" ];
         serviceConfig = {
           Type = "oneshot";
-          ExecStart = "${pkgs.input-remapper}/bin/input-remapper-control --command hello";
+          ExecStart = "${control} --command hello";
           # the daemon may still be starting during early login
           Restart = "on-failure";
           RestartSec = 3;

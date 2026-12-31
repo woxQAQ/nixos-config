@@ -1,5 +1,4 @@
 {
-  fastest-pkg,
   pkgs,
   config,
   ...
@@ -8,10 +7,10 @@
   programs.go = {
     enable = true;
     # Pull Go from the faster-moving nixpkgs-fast channel; override the source version independently.
-    package = fastest-pkg.go_1_27.overrideAttrs (
+    package = pkgs.fast.go_1_27.overrideAttrs (
       finalAttrs: _previousAttrs: {
         version = "1.27.3";
-        src = fastest-pkg.fetchurl {
+        src = pkgs.fast.fetchurl {
           url = "https://go.dev/dl/go${finalAttrs.version}.src.tar.gz";
           hash = "sha256-bndJA1zzYPBrJXXRYup535/ajvZxiJ5cN1+OUHd/Jrs=";
         };

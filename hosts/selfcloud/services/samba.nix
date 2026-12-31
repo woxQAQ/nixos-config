@@ -1,16 +1,13 @@
-{ username, ... }:
 {
-  networking.firewall = {
-    allowedTCPPorts = [
-      445
-      139 # Samba
-    ];
-    allowedUDPPorts = [
-      137
-      138 # Samba NetBIOS
-    ];
-  };
-
+  config,
+  lib,
+  username,
+  ...
+}:
+let
+  cfg = config.services.samba;
+in
+{
   services = {
     samba = {
       enable = true;
@@ -64,9 +61,9 @@
       };
     };
     samba-wsdd = {
-      enable = true;
-      openFirewall = true;
+      inherit (cfg) enable openFirewall;
     };
+    # Keep selfcloud.local available to monitoring even without SMB.
     avahi = {
       enable = true;
       openFirewall = true;
@@ -75,7 +72,7 @@
         publish-domain = true;
         publish-addresses = true;
       };
-      extraServiceFiles.smb = /* xml */ ''
+      extraServiceFiles.smb = lib.mkIf cfg.enable /* xml */ ''
         <?xml version="1.0" standalone='no'?>
         <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
         <service-group>

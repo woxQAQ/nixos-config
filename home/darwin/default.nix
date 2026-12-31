@@ -36,8 +36,9 @@
     ];
   };
 
+  # Home Manager applies the full hidutil mapping at activation and login.
   services.macos-remap-keys = {
-    enable = pkgs.stdenv.hostPlatform.isDarwin;
+    enable = true;
     keyboard = {
       Capslock = "Escape";
       Escape = "Capslock";

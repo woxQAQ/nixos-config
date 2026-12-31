@@ -6,10 +6,7 @@
       type = "prometheus";
       uid = "selfcloud-metrics";
     };
-    tempo = {
-      type = "tempo";
-      uid = "victoriatraces-metrics";
-    };
+    inherit (import ../../../lib/monitoring.nix) tempo;
     logs = {
       type = "victoriametrics-logs-datasource";
       uid = "\${logsDatasource}";

@@ -2,11 +2,11 @@
   config,
   lib,
   osConfig ? null,
-  pkgs,
   ...
 }:
 let
-  hasRaft = builtins.any (pkg: (pkg.pname or "") == "raft-desktop") (
+  # Prefer the user installation, including overrides that intentionally omit Pi.
+  raft = lib.findFirst (pkg: (pkg.pname or "") == "raft-desktop") null (
     config.home.packages
     ++ (
       if osConfig != null then osConfig.environment.systemPackages or [ ] else [ ]
@@ -14,10 +14,10 @@ let
   );
   raftBinDir = "${config.xdg.dataHome}/raft-desktop/bin";
 in
-lib.mkIf hasRaft {
+lib.mkIf (raft != null && raft ? pi) {
   # Stable out-of-PATH shim directory so a long-running raft-computer daemon
   # keeps resolving a valid Pi binary across Home Manager switches and GC.
-  xdg.dataFile."raft-desktop/bin/pi".source = "${pkgs.raft-desktop.pi}/bin/pi";
+  xdg.dataFile."raft-desktop/bin/pi".source = "${raft.pi}/bin/pi";
 
   # raft-computer __service captures its runtime PATH on both NixOS and macOS
   # by spawning `$SHELL -i -l -c "exec '<.../raft-computer>' __print-env ..."`.

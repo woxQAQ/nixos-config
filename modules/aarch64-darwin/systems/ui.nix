@@ -41,11 +41,11 @@
       FXEnableExtensionChangeWarning = false;
       FXPreferredViewStyle = "Nlsv";
       QuitMenuItem = true;
-      ShowExternalHardDrivesOnDesktop = false;
-      ShowHardDrivesOnDesktop = false;
-      ShowMountedServersOnDesktop = false;
+      ShowExternalHardDrivesOnDesktop = true;
+      ShowHardDrivesOnDesktop = true;
+      ShowMountedServersOnDesktop = true;
       ShowPathbar = true;
-      ShowRemovableMediaOnDesktop = false;
+      ShowRemovableMediaOnDesktop = true;
       ShowStatusBar = false;
       _FXShowPosixPathInTitle = true;
       _FXSortFoldersFirst = true;
@@ -59,17 +59,6 @@
 
     menuExtraClock.Show24Hour = true;
 
-    CustomUserPreferences = {
-      "com.apple.finder" = {
-        AppleShowAllFiles = true;
-        ShowExternalHardDrivesOnDesktop = true;
-        ShowHardDrivesOnDesktop = true;
-        ShowMountedServersOnDesktop = true;
-        ShowRemovableMediaOnDesktop = true;
-        _FXSortFoldersFirst = true;
-        FXDefaultSearchScope = "SCcf";
-        DisableAllAnimations = true;
-      };
-    };
+    CustomUserPreferences."com.apple.finder".DisableAllAnimations = true;
   };
 }

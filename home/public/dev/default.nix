@@ -4,8 +4,8 @@
 }:
 {
   imports = [
+    ./cloud-native.nix
     ./go.nix
-    # ./cloud-native.nix
   ];
 
   home.packages = with pkgs; [

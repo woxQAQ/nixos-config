@@ -1,6 +1,7 @@
 {
   pkgs,
   config,
+  desktopCommands,
   lib,
   osConfig,
   hostValues ? { },
@@ -34,6 +35,10 @@ in
           };
           package = pkgs.hyprland;
           settings = {
+            bind = lib.optionals (desktopCommands.terminal != null) [
+              "SUPER, Return, exec, ${desktopCommands.terminal}"
+              "SUPER SHIFT, Return, exec, [fullscreen] ${desktopCommands.terminal}"
+            ];
             exec-once =
               let
                 wallpaper = pkgs.callPackage ./scripts/wallpaper.nix {

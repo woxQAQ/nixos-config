@@ -4,17 +4,33 @@
   pkgs,
   ...
 }:
+let
+  cfg = config.modules.public.systemHelix;
+  editor = if cfg.defaultEditor then "hx" else "nvim";
+in
 {
-  options.modules.public.helix.enable =
-    lib.mkEnableOption "system-wide Helix"
-    // {
+  options.modules.public.systemHelix = {
+    enable = lib.mkEnableOption "system-wide Helix" // {
       default = true;
     };
+    defaultEditor = lib.mkOption {
+      type = lib.types.bool;
+      default = cfg.enable;
+      defaultText = lib.literalExpression "config.modules.public.systemHelix.enable";
+      description = "Use Helix instead of Neovim for EDITOR and VISUAL system-wide.";
+    };
+  };
 
   config = {
+    assertions = [
+      {
+        assertion = cfg.defaultEditor -> cfg.enable;
+        message = "systemHelix.defaultEditor requires systemHelix.enable";
+      }
+    ];
     environment.variables = {
-      EDITOR = if config.modules.public.helix.enable then "hx" else "nvim";
-      VISUAL = if config.modules.public.helix.enable then "hx" else "nvim";
+      EDITOR = editor;
+      VISUAL = editor;
       SUDO_EDITOR = "nvim --clean";
     };
     environment.systemPackages =
@@ -28,6 +44,6 @@
         tealdeer
         tokei
       ]
-      ++ lib.optional config.modules.public.helix.enable helix;
+      ++ lib.optional cfg.enable helix;
   };
 }

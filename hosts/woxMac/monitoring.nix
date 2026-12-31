@@ -1,5 +1,6 @@
 { config, username, ... }:
 let
+  monitoring = import ../../lib/monitoring.nix;
   collector = config.modules.services.otelcol;
 in
 {
@@ -15,11 +16,7 @@ in
 
   modules.services.otelcol = {
     enable = true;
-    endpoints = {
-      # selfcloud.local is published over mDNS by avahi on selfcloud.
-      metrics = "http://selfcloud.local:8428/opentelemetry/v1/metrics";
-      logs = "http://selfcloud.local:9428/insert/opentelemetry/v1/logs";
-      traces = "http://selfcloud.local:10428/insert/opentelemetry/v1/traces";
-    };
+    # selfcloud.local is published over mDNS by avahi on selfcloud.
+    endpoints = monitoring.endpoints monitoring.ports "selfcloud.local";
   };
 }

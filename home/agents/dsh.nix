@@ -140,6 +140,7 @@ in
         dshWox.dsh-diff-fast
         dshWox.dsh-session-switch-fast
         dshWox.dsh-composer-markdown
+        dshWox.dsh-workbench
         dshMcpTempadDev
       ];
     };

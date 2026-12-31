@@ -18,12 +18,6 @@ let
   dotfilesDir =
     hostValues.dotfilesDir
       or "${if isDarwin then "/Users" else "/home"}/${username}/nixos-config";
-  mkPkgs =
-    nixpkgs:
-    import nixpkgs {
-      inherit system;
-      config.allowUnfree = true;
-    };
 in
 inputs
 // {
@@ -36,7 +30,4 @@ inputs
     hostValues
     dotfilesDir
     ;
-  unstable-pkg = mkPkgs inputs.nixpkgs-unstable;
-  fastest-pkg = mkPkgs inputs.nixpkgs-fast;
-  stable-pkg = mkPkgs inputs.nixpkgs-stable;
 }

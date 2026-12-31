@@ -11,14 +11,6 @@
     libva-utils
   ];
 
-  networking.firewall = {
-    allowedTCPPorts = [ 8096 ];
-    allowedUDPPorts = [
-      1900
-      7359
-    ];
-  };
-
   services.jellyfin = {
     enable = true;
     openFirewall = true;

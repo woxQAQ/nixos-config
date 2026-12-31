@@ -3,6 +3,7 @@
   lib,
   osConfig,
   config,
+  desktopCommands,
   ...
 }@args:
 let
@@ -13,6 +14,19 @@ in
   config = lib.mkIf enabled (
     lib.mkMerge [
       (import ./conf args)
+      {
+        xdg.configFile."niri/session-keys.kdl".text = with desktopCommands; ''
+          binds {
+              ${lib.optionalString (terminal != null)
+                ''Mod+Return hotkey-overlay-title="Open a Terminal" { spawn "${terminal}"; }''
+              }
+              Mod+Space hotkey-overlay-title="Open launcher" { spawn-sh "${launcher}"; }
+              Ctrl+Alt+L { spawn-sh "${lock}"; }
+              XF86MonBrightnessUp allow-when-locked=true { spawn-sh "${brighter}"; }
+              XF86MonBrightnessDown allow-when-locked=true { spawn-sh "${dimmer}"; }
+          }
+        '';
+      }
       {
         assertions = [
           {

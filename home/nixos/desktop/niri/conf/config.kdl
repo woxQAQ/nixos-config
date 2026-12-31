@@ -1,5 +1,6 @@
 include "./windowrules.kdl"
 include "./keybind.kdl"
+include "./session-keys.kdl"
 include "./niri-hardware.kdl"
 
 input {

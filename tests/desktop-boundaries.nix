@@ -143,6 +143,22 @@ let
       actual == wanted
     ) "${name}: expected ${builtins.toJSON wanted}, got ${builtins.toJSON actual}";
     assert home.gtk.enable && home.qt.enable && home.programs.mpv.enable;
+    assert
+      expected.niri
+      -> lib.hasInfix "/bin/kitty" home.xdg.configFile."niri/session-keys.kdl".text;
+    assert
+      expected.umbriel
+      ->
+        lib.hasInfix "/bin/kitty"
+          home.xdg.configFile."umbriel/session-keys.toml".text;
+    assert
+      expected.hyprland
+      -> (
+        lib.any (lib.hasInfix "/bin/kitty") home.wayland.windowManager.hyprland.settings.bind
+        &&
+          lib.hasInfix "/bin/kitty"
+            home.programs.anyrun.extraConfigFiles."applications.ron".text
+      );
     assert home.programs.firefox.enable && lib.elem "wl-clipboard" packages;
     assert
       expected.noctalia
@@ -225,11 +241,16 @@ let
     true;
   umbrielWithoutNoctalia =
     let
+      defaults =
+        (builtins.fromTOML (
+          builtins.readFile ../home/nixos/desktop/umbriel/conf/keybind.toml
+        )).keybinds;
       host = flake.nixosConfigurations.windows-vm1.extendModules {
         modules = [
           {
             modules.desktop.environment = lib.mkForce "umbriel";
             home-manager.users.woxQAQ.programs.noctalia.enable = lib.mkForce false;
+            home-manager.users.woxQAQ.modules.public.terminal.emulators = lib.mkForce [ ];
             home-manager.users.woxQAQ.xdg.configFile."umbriel/umbriel-hardware.toml".text =
               "";
           }
@@ -239,6 +260,19 @@ let
         package: package.pname or package.name
       ) host.config.environment.systemPackages;
     in
+    assert host.config.security.pam.services ? swaylock;
+    assert
+      let
+        generated =
+          host.config.home-manager.users.woxQAQ.xdg.configFile."umbriel/session-keys.toml".text;
+        keys =
+          defaults
+          // (builtins.fromTOML (builtins.unsafeDiscardStringContext generated)).keybinds;
+        actions = builtins.toJSON keys;
+      in
+      lib.hasInfix "/bin/swaylock" keys."Ctrl+Alt+L".action
+      && lib.hasInfix "/bin/fuzzel" keys."Mod+Space".action
+      && !(lib.hasInfix "noctalia" actions || lib.hasInfix "ghostty" actions);
     assert !host.config.programs.luciole.enable;
     assert !(lib.elem "luciole" systemPackages);
     assert lib.elem "nautilus" systemPackages;

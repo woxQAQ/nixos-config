@@ -1,9 +1,6 @@
 { lib, pkgs, ... }:
 {
   options.modules.public = {
-    cloud-native = {
-      enable = lib.mkEnableOption "Cloud-native";
-    };
     zed = {
       enable = lib.mkEnableOption "Zed editor";
     };
@@ -14,7 +11,7 @@
       enable = lib.mkEnableOption "neovim";
     };
     helix = {
-      enable = lib.mkEnableOption "helix";
+      enable = lib.mkEnableOption "personal Helix configuration and runtime queries";
     };
     playwright = {
       enable = lib.mkEnableOption "playwright";

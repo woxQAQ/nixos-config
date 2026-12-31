@@ -8,6 +8,52 @@ let
   cfg = config.modules.services.monitoring;
 
   inherit (cfg) ports;
+  monitoring = import ../../../../lib/monitoring.nix;
+
+  datasources = [
+    {
+      name = "Prometheus";
+      type = "prometheus";
+      url = "http://127.0.0.1:${toString ports.metrics}";
+    }
+    {
+      name = "infinity-dataviewer";
+      type = "yesoreyeram-infinity-datasource";
+      editable = false;
+    }
+    {
+      name = "victoriametrics";
+      type = "victoriametrics-metrics-datasource";
+      url = "http://127.0.0.1:${toString ports.metrics}";
+      isDefault = true;
+      editable = false;
+    }
+    {
+      name = "victorialogs";
+      type = "victoriametrics-logs-datasource";
+      url = "http://127.0.0.1:${toString ports.logs}";
+      editable = false;
+    }
+    {
+      # Use Tempo's TraceQL metrics API for aggregating span attributes.
+      name = monitoring.tempo.uid;
+      inherit (monitoring.tempo) type uid;
+      url = "http://127.0.0.1:${toString ports.traces}/select/tempo";
+      editable = false;
+      jsonData.streamingEnabled = {
+        search = false;
+        metrics = false;
+      };
+    }
+    {
+      # VictoriaTraces exposes a Jaeger-compatible query API.
+      name = "victoriatraces";
+      type = "jaeger";
+      uid = "victoriatraces";
+      url = "http://127.0.0.1:${toString ports.traces}/select/jaeger";
+      editable = false;
+    }
+  ];
 
   stateDirOf = service: config.services.${service}.stateDir;
 
@@ -64,17 +110,17 @@ in
       };
       metrics = lib.mkOption {
         type = lib.types.port;
-        default = 8428;
+        default = monitoring.ports.metrics;
         description = "VictoriaMetrics port: metrics storage, PromQL queries and OTLP metrics ingestion.";
       };
       logs = lib.mkOption {
         type = lib.types.port;
-        default = 9428;
+        default = monitoring.ports.logs;
         description = "VictoriaLogs port: log storage, queries and OTLP logs ingestion.";
       };
       traces = lib.mkOption {
         type = lib.types.port;
-        default = 10428;
+        default = monitoring.ports.traces;
         description = "VictoriaTraces port: trace storage, Jaeger queries and OTLP traces ingestion.";
       };
     };
@@ -200,67 +246,16 @@ in
             };
             users.allow_sign_up = lib.mkDefault false;
           };
-          declarativePlugins = with pkgs.grafanaPlugins; [
-            victoriametrics-metrics-datasource
-            victoriametrics-logs-datasource
-            tempo
-
-            grafana-github-datasource
-            # Visualize data from JSON, CSV, XML, GraphQL and HTML endpoints.
-            # yesoreyeram-infinity-datasource
+          # Grafana 13 distributes even Prometheus and Jaeger separately.
+          declarativePlugins = map (ds: pkgs.grafanaPlugins.${ds.type}) datasources ++ [
+            pkgs.grafanaPlugins.grafana-github-datasource
           ];
-          # No dashboard provisioning: dashboards are managed interactively.
-          # Datasources are still provisioned so the hub works out of the box.
           provision = {
             enable = true;
             datasources.settings = {
               apiVersion = 1;
               prune = true;
-              datasources = [
-                {
-                  name = "Prometheus";
-                  type = "prometheus";
-                  url = "http://127.0.0.1:${toString ports.metrics}";
-                }
-                {
-                  name = "infinity-dataviewer";
-                  type = "yesoreyeram-infinity-datasource";
-                  editable = false;
-                }
-                {
-                  name = "victoriametrics";
-                  type = "victoriametrics-metrics-datasource";
-                  url = "http://127.0.0.1:${toString ports.metrics}";
-                  isDefault = true;
-                  editable = false;
-                }
-                {
-                  name = "victorialogs";
-                  type = "victoriametrics-logs-datasource";
-                  url = "http://127.0.0.1:${toString ports.logs}";
-                  editable = false;
-                }
-                {
-                  # Use Tempo's TraceQL metrics API for aggregating span attributes.
-                  name = "victoriatraces-metrics";
-                  type = "tempo";
-                  uid = "victoriatraces-metrics";
-                  url = "http://127.0.0.1:${toString ports.traces}/select/tempo";
-                  editable = false;
-                  jsonData.streamingEnabled = {
-                    search = false;
-                    metrics = false;
-                  };
-                }
-                {
-                  # VictoriaTraces exposes a Jaeger-compatible query API.
-                  name = "victoriatraces";
-                  type = "jaeger";
-                  uid = "victoriatraces";
-                  url = "http://127.0.0.1:${toString ports.traces}/select/jaeger";
-                  editable = false;
-                }
-              ];
+              inherit datasources;
             };
           };
         };

@@ -2,7 +2,6 @@
   config,
   pkgs,
   lib,
-  unstable-pkg,
   ...
 }:
 let
@@ -53,7 +52,7 @@ in
       ];
       shells = [
         pkgs.zsh
-        unstable-pkg.nushell
+        pkgs.unstable.nushell
       ];
       variables = homebrew_env // {
         PATH = "/opt/homebrew/bin:/usr/local/texlive/2025/bin/universal-darwin:$PATH";

@@ -63,11 +63,14 @@ let
   };
   customConfig = customPorts.config;
 
-  datasourceUrls =
-    cfg:
-    map (
-      ds: ds.url or null
-    ) cfg.services.grafana.provision.datasources.settings.datasources;
+  monitoring = import ../lib/monitoring.nix;
+  datasources =
+    cfg: cfg.services.grafana.provision.datasources.settings.datasources;
+  byName =
+    cfg: lib.listToAttrs (map (ds: lib.nameValuePair ds.name ds) (datasources cfg));
+  sources = byName hubConfig;
+  deployedPorts =
+    flake.nixosConfigurations.selfcloud.config.modules.services.monitoring.ports;
 in
 {
   disabled =
@@ -110,14 +113,20 @@ in
       )
       "hub: scrape targets must render into vmagent's scrape config with host labels";
     assert lib.assertMsg (
-      datasourceUrls hubConfig == [
-        "http://127.0.0.1:8428"
-        "" # infinity-dataviewer carries no URL
-        "http://127.0.0.1:8428"
-        "http://127.0.0.1:9428"
-        "http://127.0.0.1:10428/select/jaeger"
-      ]
+      sources.Prometheus.url == "http://127.0.0.1:8428"
+      && sources.victoriametrics.url == "http://127.0.0.1:8428"
+      && sources.victorialogs.url == "http://127.0.0.1:9428"
+      && sources.victoriatraces-metrics.url == "http://127.0.0.1:10428/select/tempo"
+      && sources.victoriatraces-metrics.uid == "victoriatraces-metrics"
+      && sources.victoriatraces.url == "http://127.0.0.1:10428/select/jaeger"
+      && sources.victoriatraces.uid == "victoriatraces"
+      && sources.infinity-dataviewer.type == "yesoreyeram-infinity-datasource"
     ) "hub: Grafana datasources must query the local VictoriaMetrics family";
+    assert lib.assertMsg (lib.all (
+      ds:
+      lib.elem hub.pkgs.grafanaPlugins.${ds.type}
+        hubConfig.services.grafana.declarativePlugins
+    ) (datasources hubConfig)) "hub: every provisioned datasource needs its plugin";
     assert lib.assertMsg (
       hubConfig.services.grafana.provision.dashboards.settings == null
     ) "hub: dashboards are managed interactively, not provisioned";
@@ -176,6 +185,18 @@ in
       "relocatedStorage: tmpfiles must create one group-owned directory per service";
     true;
 
+  deployedCollectors =
+    assert lib.assertMsg
+      (
+        flake.nixosConfigurations.woxQAQ.config.modules.services.otelcol.endpoints
+        == monitoring.endpoints deployedPorts "selfcloud.lan"
+        &&
+          flake.darwinConfigurations.woxMac.config.modules.services.otelcol.endpoints
+          == monitoring.endpoints deployedPorts "selfcloud.local"
+      )
+      "collectors: OTLP endpoints must follow selfcloud listeners and use local DNS policy";
+    true;
+
   portConsistency =
     assert lib.assertMsg
       (
@@ -183,7 +204,14 @@ in
         &&
           customConfig.services.vmagent.remoteWrite.url
           == "http://127.0.0.1:18428/api/v1/write"
-        && lib.all (url: !(lib.hasInfix ":8428" url)) (datasourceUrls customConfig)
+        && (byName customConfig).victoriametrics.url == "http://127.0.0.1:18428"
+        && (byName customConfig).Prometheus.url == "http://127.0.0.1:18428"
+        &&
+          monitoring.endpoints customConfig.modules.services.monitoring.ports "hub" == {
+            metrics = "http://hub:18428/opentelemetry/v1/metrics";
+            logs = "http://hub:9428/insert/opentelemetry/v1/logs";
+            traces = "http://hub:10428/insert/opentelemetry/v1/traces";
+          }
       )
       "portConsistency: overriding a port must propagate to listeners, vmagent and Grafana datasources";
     true;

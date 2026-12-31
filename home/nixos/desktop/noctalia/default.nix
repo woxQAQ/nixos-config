@@ -45,15 +45,15 @@ in
         "umbriel"
       ])
       {
-        home.packages = with pkgs; [
-          ddcutil
-          # Required by Noctalia's screen-recording plugin.
-          gpu-screen-recorder
-        ];
         programs.noctalia.enable = true;
       }
     )
     (lib.mkIf config.programs.noctalia.enable {
+      home.packages = with pkgs; [
+        ddcutil
+        # Required by Noctalia's screen-recording plugin.
+        gpu-screen-recorder
+      ];
       # Manage Noctalia as a user service so Home Manager's sd-switch restarts it
       # automatically on package upgrades and config/template changes.
       programs.noctalia.systemd.enable = true;

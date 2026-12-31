@@ -30,11 +30,13 @@ nixpkgs.lib.nixosSystem {
   modules =
     nixos-modules
     ++ [
-      {
+      ({ pkgs, ... }: {
         _module.args = {
           inherit inputs;
+          # Compatibility for the legacy WSL module. Use pkgs.unstable directly elsewhere.
+          unstable-pkg = pkgs.unstable;
         };
-      }
+      })
       {
         nixpkgs = {
           config.allowUnfree = true;

@@ -1,5 +1,6 @@
 {
   pkgs,
+  desktopCommands,
   ...
 }:
 {
@@ -37,7 +38,18 @@
     };
     extraConfigFiles = {
       "symbols.ron".source = ./conf/anyrun/symbols.ron;
-      "applications.ron".source = ./conf/anyrun/app.ron;
+      "applications.ron".text =
+        builtins.replaceStrings
+          [ "@terminal@" ]
+          [
+            (
+              if desktopCommands.terminal == null then
+                "None"
+              else
+                ''Some(Terminal(command: "${desktopCommands.terminal}", args: "-e {}"))''
+            )
+          ]
+          (builtins.readFile ./conf/anyrun/app.ron);
     };
   };
   xdg.configFile."anyrun/style.css".source = ./conf/anyrun/style.css;

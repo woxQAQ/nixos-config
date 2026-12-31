@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, ... }:
 let
   inherit (import ./lib.nix) datasources;
 in
@@ -19,9 +19,6 @@ in
       domain = "grafana.selfcloud.lan";
       root_url = "https://grafana.selfcloud.lan/";
     };
-
-    # Grafana 13 packages the Prometheus datasource as a separate plugin.
-    declarativePlugins = [ pkgs.grafanaPlugins.prometheus ];
 
     # A stable UID keeps provisioned dashboards and alert rules independent of
     # the automatically assigned UIDs of the interactive datasources.

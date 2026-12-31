@@ -58,6 +58,11 @@ in
         };
       })
       (lib.mkIf (!useNoctalia) {
+        # Niri and Umbriel fall back to swaylock when the shell is disabled.
+        security.pam.services.swaylock = lib.mkIf (lib.elem _env [
+          "niri"
+          "umbriel"
+        ]) { };
         services.greetd = {
           useTextGreeter = true;
           settings.default_session = {

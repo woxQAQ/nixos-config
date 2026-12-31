@@ -1,15 +1,12 @@
-{ pkgs, ... }:
 {
-  environment.systemPackages = with pkgs; [
-    dolphin-emu
-  ];
-  services.udev.packages = [ pkgs.dolphin-emu ];
-  # boot.extraModulePackages = [
-  #   config.boot.kernelPackages.gcadapter-oc-kmod
-  # ];
-
-  # to autoload at boot:
-  # boot.kernelModules = [
-  #   "gcadapter_oc"
-  # ];
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+{
+  config = lib.mkIf config.modules.desktop.game.enable {
+    environment.systemPackages = [ pkgs.dolphin-emu ];
+    services.udev.packages = [ pkgs.dolphin-emu ];
+  };
 }

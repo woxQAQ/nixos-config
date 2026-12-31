@@ -105,7 +105,6 @@ in
       '';
 
     shellAliases = {
-      k = "kubectl";
       g = "git";
       grep = "rg --color=always";
       ip = "ip --color";

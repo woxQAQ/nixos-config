@@ -31,9 +31,12 @@ in
   home.activation.deployRimeIce = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     squirrel="/Library/Input Methods/Squirrel.app/Contents/MacOS/Squirrel"
     marker="${config.home.homeDirectory}/Library/Rime/.nix-rime-ice-rev"
-    if [ -x "$squirrel" ] && [ "$(cat "$marker" 2>/dev/null)" != "${rime-ice}" ]; then
-      echo "${rime-ice}" > "$marker"
-      "$squirrel" --reload || true
+    if [ -z "''${DRY_RUN:-}" ] && [ -x "$squirrel" ] && [ "$(cat "$marker" 2>/dev/null)" != "${rime-ice}" ]; then
+      if "$squirrel" --reload; then
+        echo "${rime-ice}" > "$marker"
+      else
+        echo "Squirrel reload failed. Will retry on the next activation." >&2
+      fi
     fi
   '';
 }

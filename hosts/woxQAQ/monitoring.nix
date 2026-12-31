@@ -1,5 +1,6 @@
 { config, ... }:
 let
+  monitoring = import ../../lib/monitoring.nix;
   collector = config.modules.services.otelcol;
 in
 {
@@ -27,13 +28,9 @@ in
 
   modules.services.otelcol = {
     enable = true;
-    endpoints = {
-      # `.lan` names come from the router's DNS. On this host clash-verge's
-      # TUN mode intercepts them (fake-ip), which works today but depends on
-      # the clash ruleset treating LAN traffic as DIRECT.
-      metrics = "http://selfcloud.lan:8428/opentelemetry/v1/metrics";
-      logs = "http://selfcloud.lan:9428/insert/opentelemetry/v1/logs";
-      traces = "http://selfcloud.lan:10428/insert/opentelemetry/v1/traces";
-    };
+    # `.lan` names come from the router's DNS. On this host clash-verge's
+    # TUN mode intercepts them (fake-ip), which works today but depends on
+    # the clash ruleset treating LAN traffic as DIRECT.
+    endpoints = monitoring.endpoints monitoring.ports "selfcloud.lan";
   };
 }

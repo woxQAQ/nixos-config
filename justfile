@@ -89,9 +89,26 @@ fmt:
 check:
     {{ _nix }} build --no-link --no-update-lock-file ".#checks.{{ _system }}.pre-commit"
 
-# Evaluate every host without building or switching a system.
+# Evaluate each suite separately to bound memory across host variants.
 [group('quality')]
-check-hosts:
+check-tests:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for suite in tests/*.nix; do
+      echo "Checking $suite"
+      NIX_TEST_SUITE="$suite" {{ _nix }} eval --impure --no-update-lock-file --json --expr '
+        let
+          flake = builtins.getFlake (toString ./.);
+          suite = ./. + ("/" + builtins.getEnv "NIX_TEST_SUITE");
+          result = import suite { inherit flake; };
+          passed = x: if builtins.isAttrs x then builtins.all passed (builtins.attrValues x) else x == true;
+        in assert passed result; result
+      '
+    done
+
+# Evaluate host configurations and their integration tests without switching.
+[group('quality')]
+check-hosts: check-tests
     # Force derivations in --apply so attribute lookup does not hide evaluation errors.
     {{ _nix }} eval --no-update-lock-file --json .#nixosConfigurations --apply 'builtins.mapAttrs (_: host: host.config.system.build.toplevel.drvPath)'
     {{ _nix }} eval --no-update-lock-file --json .#darwinConfigurations --apply 'builtins.mapAttrs (_: host: host.config.system.build.toplevel.drvPath)'
