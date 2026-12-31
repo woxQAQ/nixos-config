@@ -155,10 +155,10 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1798610215,
-        "narHash": "sha256-asOIisnuYVbzVOLWwX/2uEGJlNmGXeuqWsNBN+SHXCI=",
+        "lastModified": 1798690758,
+        "narHash": "sha256-CAPEu6Bk9vNryyb26l2q5Bz+OMckpxp+8LwHLxPnu+c=",
         "ref": "refs/heads/main",
-        "rev": "656d37dca7a0531ef78a287c464fb6029c1f70e0",
+        "rev": "7cfb4ded2ca7c1fee7b9dd711ef35563f217a520",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@github.com/woxQAQ/dsh-wox.git"
@@ -970,22 +970,6 @@
         "type": "github"
       }
     },
-    "pi-agy": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1797842299,
-        "narHash": "sha256-5MsYyFUrqPgCXz1pyXdO1fWxOuHTzz57oR0i3IdaWxc=",
-        "owner": "woxQAQ",
-        "repo": "pi-agy",
-        "rev": "7d16ef5bb142cc11e57e8f87b97b5f0e5b78b8e3",
-        "type": "github"
-      },
-      "original": {
-        "owner": "woxQAQ",
-        "repo": "pi-agy",
-        "type": "github"
-      }
-    },
     "root": {
       "inputs": {
         "agenix": "agenix",
@@ -1011,7 +995,6 @@
         "noctalia-greeter": "noctalia-greeter",
         "nu_scripts": "nu_scripts",
         "obelisk": "obelisk",
-        "pi-agy": "pi-agy",
         "secrets": "secrets",
         "t3code": "t3code",
         "tuios": "tuios",

@@ -1,9 +1,13 @@
 {
+  config,
   dsh-wox,
+  lib,
   pkgs,
   ...
 }:
 let
+  catalog = import ./catalog.nix;
+  cfg = config.modules.agents.dsh;
   dshWox = dsh-wox.packages.${pkgs.stdenv.hostPlatform.system};
   yamlFormat = pkgs.formats.yaml { };
 
@@ -65,7 +69,7 @@ let
     map
       (name: {
         inherit name;
-        path = "${pkgs.agent-skills}/share/skills/agent-skills/tempad-dev/${name}";
+        path = catalog.upstreamSkillPath pkgs "tempad-dev" name;
       })
       [
         "figma-design-to-code"
@@ -111,10 +115,9 @@ let
   };
 in
 {
-
   imports = [ dsh-wox.homeManagerModules.default ];
 
-  programs.dsh-wox = {
+  programs.dsh-wox = lib.mkIf cfg.enable {
     enable = true;
     # Set dsh.enable = false if `dsh` is already installed by another module.
     dsh.enable = true; # Optional: install a `.desktop` entry / `dsh-desktop` wrapper that execs `dsh --profile web`.
@@ -124,7 +127,8 @@ in
       pruneRemoved = true;
       plugins = [
         dshWox.dsh-shell
-        dshWox.dsh-llm-agy-acp
+        dshWox.dsh-acp
+        dshWox.dsh-acp-agy
         dshWox.dsh-sidebar-enhance
         dshWox.dsh-code-browser
         dshWox.dsh-file-icons

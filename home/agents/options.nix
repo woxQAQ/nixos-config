@@ -2,28 +2,36 @@
   lib,
   ...
 }:
+let
+  catalog = import ./catalog.nix;
+in
 {
   options.modules.agents = {
-    profile = lib.mkOption {
-      type = lib.types.enum [
-        "minimal"
-        "terminal"
-        "full"
-      ];
-      default = "minimal";
+    cli = lib.mkOption {
+      type = lib.types.listOf (lib.types.enum catalog.cliNames);
+      default = [ ];
       description = ''
-        Package set of the agents module. "minimal" provides the core CLI
-        agents (pi, codex, claude-code) plus the toolchain the global
-        instructions rely on; "full" adds alternative agents, review tools
-        and the desktop app.
+        Additional CLI coding agents to install on this host on top of the
+        common base (`pi`, skills, `tuicr`, and the shared toolchain).
       '';
     };
+
+    desktop = lib.mkOption {
+      type = lib.types.listOf (lib.types.enum catalog.desktopNames);
+      default = [ ];
+      description = ''
+        Desktop agent applications and orchestrators to install on this host.
+        Linux-only entries (`delta`) are skipped automatically on Darwin.
+      '';
+    };
+
+    dsh.enable = lib.mkEnableOption "DeepSeek Harness (dsh-wox) and its configured plugins and MCP bundles";
+
     extraPackages = lib.mkOption {
       type = lib.types.listOf lib.types.package;
       default = [ ];
       description = ''
-        Extra packages appended to the agents module's home.packages on top of
-        the selected profile.
+        Extra packages appended to home.packages for this host.
       '';
     };
   };

@@ -7,6 +7,12 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { startModelServer } from "./fixtures/model-server.mjs";
 import subagents from "../extensions/subagent.ts";
+import {
+  SUBAGENT_FINISHED_CHANNEL,
+  SUBAGENT_SERVICE_CHANNEL,
+} from "../extensions/lib/subagent-bus.ts";
+import { createSubagentCoordinator } from "../extensions/lib/subagent-core.ts";
+import { MemorySubagentStore } from "../extensions/lib/subagent-store.ts";
 
 function openSession(cwd) {
   const bus = new EventEmitter();
@@ -14,6 +20,8 @@ function openSession(cwd) {
   const tools = new Map();
   const notifications = [];
   const usages = [];
+  const finished = [];
+  bus.on(SUBAGENT_FINISHED_CHANNEL, (event) => finished.push(event));
   const ctx = {
     cwd,
     hasUI: false,
@@ -41,13 +49,22 @@ function openSession(cwd) {
     appendUsage: (record) => usages.push(record),
   });
   return {
+    ctx,
     start: () => hooks.get("session_start")({}, ctx),
     close: () => hooks.get("session_shutdown")({}, ctx),
+    requestBusService() {
+      let service;
+      bus.emit(SUBAGENT_SERVICE_CHANNEL, (replied) => {
+        service = replied;
+      });
+      return service;
+    },
     run(action, args, signal) {
       return tools.get(`subagent_${action}`).execute("test", args, signal, undefined, ctx);
     },
     notifications,
     usages,
+    finished,
   };
 }
 
@@ -194,5 +211,265 @@ test("interrupted legacy attempt reconstructs completed operations from its tran
   } finally {
     await session.close();
     rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test("restarting a session on the same extension instance keeps bus and notify symmetric", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "subagent-restart-"));
+  const stopServer = startModelServer(cwd);
+  const session = openSession(cwd);
+  try {
+    await session.start();
+    const bus1 = session.requestBusService();
+    assert.ok(bus1, "bus service is available while session is open");
+
+    // Bus dispatch must not consume subagent_create's one-shot model list injection.
+    writeFileSync(join(cwd, "bus-task"), "");
+    const busCreated = bus1.create([{ task: "bus-task" }], session.ctx);
+    assert.equal(busCreated.created.length, 1);
+    await session.run("wait", { ids: [busCreated.created[0].id], timeout_ms: 3000 });
+
+    writeFileSync(join(cwd, "tool-task-1"), "");
+    const tool1 = await session.run("create", {
+      tasks: [{ task: "tool-task-1" }],
+      notify: true,
+    });
+    assert.match(tool1.content[0].text, /Available models/);
+    await session.run("wait", { ids: [tool1.details.created[0].id], timeout_ms: 3000 });
+    assert.equal(session.notifications.length, 1);
+
+    // Shutdown unsubscribes the bus cleanly.
+    await session.close();
+    assert.equal(session.requestBusService(), undefined);
+
+    // Starting a second session on the SAME extension instance restores both bus and notify.
+    await session.start();
+    assert.ok(session.requestBusService());
+    writeFileSync(join(cwd, "tool-task-2"), "");
+    const tool2 = await session.run("create", {
+      tasks: [{ task: "tool-task-2" }],
+      notify: true,
+    });
+    assert.match(tool2.content[0].text, /Available models/);
+    await session.run("wait", { ids: [tool2.details.created[0].id], timeout_ms: 3000 });
+    assert.equal(session.notifications.length, 2);
+    assert.equal(session.notifications[1].message.details.id, tool2.details.created[0].id);
+  } finally {
+    await session.close();
+    await stopServer();
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}, 12000);
+
+test("coordinator enforces cross-runtime reserve conflicts, model strictness, and destroy-during-wait", async () => {
+  const sharedStore = new MemorySubagentStore();
+  const events = [];
+  const gates = new Map();
+
+  const scriptedRunner = async (record, _parent, signal, onEvent) => {
+    onEvent({
+      type: "tool_execution_start",
+      toolCallId: "c1",
+      toolName: "bash",
+      args: { command: `run ${record.task}` },
+    });
+    await new Promise((resolve) => {
+      if (signal.aborted) {
+        resolve();
+        return;
+      }
+      signal.addEventListener(
+        "abort",
+        () => {
+          onEvent({ type: "agent_settled", aborted: true });
+          resolve();
+        },
+        { once: true },
+      );
+      gates.set(`${record.id}#${record.attempt}`, resolve);
+    });
+  };
+
+  const ctx = {
+    cwd: "/tmp/repo",
+    availableModels: ["acme/alpha-1", "acme/alpha-2", "beta/gamma"],
+    inheritedModel: "beta/gamma",
+    isProjectTrusted: () => false,
+  };
+
+  const runtimeA = createSubagentCoordinator({ store: sharedStore, runner: scriptedRunner });
+  const runtimeB = createSubagentCoordinator({ store: sharedStore, runner: scriptedRunner });
+  runtimeA.subscribe((e) => events.push(e));
+
+  try {
+    // Unknown or ambiguous models fail without silent fallback.
+    const invalid = runtimeA.create(
+      [
+        { task: "ambiguous", model: "alpha" },
+        { task: "unknown", model: "nonexistent" },
+      ],
+      ctx,
+    );
+    assert.equal(invalid.created.length, 0);
+    assert.equal(invalid.failures.length, 2);
+    assert.match(invalid.failures[0], /Ambiguous model/);
+    assert.match(invalid.failures[1], /Unknown model/);
+
+    const { created } = runtimeA.create(
+      [
+        { task: "first", model: "beta/gamma" },
+        { task: "second", model: "beta/gamma" },
+      ],
+      ctx,
+      { notify: true },
+    );
+    const [id1, id2] = created.map((c) => c.id);
+
+    // Another runtime sees the live attempt as running (same live OS pid) and cannot destroy it.
+    runtimeB.sync();
+    assert.equal(runtimeB.get(id1)?.status, "running");
+    assert.match(runtimeB.destroy([id1]).failures[0], /outside this Pi runtime/);
+
+    // Destroy during until="any" wait wakes immediately, suppresses notify, and emits bus finished.
+    const waiting = runtimeA.wait([id1, id2], { until: "any", timeoutMs: 2000 });
+    const destroyed = runtimeA.destroy([id1]);
+    assert.deepEqual(destroyed.destroyed, [id1]);
+
+    const batch = await waiting;
+    assert.deepEqual(batch.pendingIds, [id2]);
+    assert.equal(batch.results[0].status, "destroyed");
+
+    const finished = events.filter((e) => e.type === "finished" && e.event.id === id1);
+    assert.equal(finished.length, 1);
+    assert.equal(finished[0].event.status, "destroyed");
+    assert.equal(finished[0].notifyRequested, false);
+
+    // Cross-runtime retry race on an interrupted attempt: exactly one runtime wins the reserve.
+    const deadId = "sa-00000000cafe";
+    sharedStore.reserveId(deadId);
+    sharedStore.save(
+      {
+        id: deadId,
+        attempt: 1,
+        task: "interrupted-work",
+        model: "beta/gamma",
+        modelArg: "beta/gamma",
+        cwd: ctx.cwd,
+        status: "running",
+        startedAt: Date.now() - 5_000,
+        usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, turns: 0 },
+      },
+      "reserve",
+    );
+    runtimeA.sync();
+    runtimeB.sync();
+    assert.equal(runtimeA.get(deadId)?.status, "interrupted");
+    assert.equal(runtimeB.get(deadId)?.status, "interrupted");
+
+    // Retry fails when original model is no longer in availableModels.
+    const unavailableRetry = runtimeA.retry([deadId], {
+      ...ctx,
+      availableModels: ["acme/alpha-1"],
+    });
+    assert.equal(unavailableRetry.retried.length, 0);
+    assert.match(unavailableRetry.failures[0], /unavailable/);
+
+    const retryA = runtimeA.retry([deadId], ctx);
+    assert.equal(retryA.retried.length, 1);
+    assert.equal(retryA.retried[0].attempt, 2);
+
+    // Sequential retry on another runtime sees attempt #2 already running via syncHandle.
+    const retryB = runtimeB.retry([deadId], ctx);
+    assert.equal(retryB.retried.length, 0);
+    assert.match(retryB.failures[0], /is running/);
+
+    // True TOCTOU race: if a racing runtime still read attempt #1 before reserve, atomic reserve rejects it.
+    const staleAttempt1 = {
+      id: deadId,
+      attempt: 1,
+      task: "interrupted-work",
+      model: "beta/gamma",
+      modelArg: "beta/gamma",
+      cwd: ctx.cwd,
+      status: "running",
+      startedAt: Date.now() - 5_000,
+      usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, turns: 0 },
+    };
+    const racingStore = {
+      ids: () => sharedStore.ids(),
+      reserveId: (id) => sharedStore.reserveId(id),
+      latest: (id) => (id === deadId ? staleAttempt1 : sharedStore.latest(id)),
+      save: (record, mode) => sharedStore.save(record, mode),
+      appendMessage: (ref, msg) => sharedStore.appendMessage(ref, msg),
+      messages: (ref) => sharedStore.messages(ref),
+    };
+    const runtimeC = createSubagentCoordinator({ store: racingStore, runner: scriptedRunner });
+    try {
+      const raceRetry = runtimeC.retry([deadId], ctx);
+      assert.equal(raceRetry.retried.length, 0);
+      assert.match(raceRetry.failures[0], /changed in another Pi runtime/);
+    } finally {
+      await runtimeC.close();
+    }
+  } finally {
+    await runtimeA.close();
+    await runtimeB.close();
+  }
+});
+
+test("mid-run storage failure aborts the attempt while preserving in-memory output", async () => {
+  const backing = new MemorySubagentStore();
+  let failAppend = false;
+  const flakyStore = {
+    ids: () => backing.ids(),
+    reserveId: (id) => backing.reserveId(id),
+    latest: (id) => backing.latest(id),
+    save: (record, mode) => backing.save(record, mode),
+    messages: (ref) => backing.messages(ref),
+    appendMessage(ref, message) {
+      if (failAppend) throw new Error("ENOSPC: disk full");
+      backing.appendMessage(ref, message);
+    },
+  };
+
+  const runner = async (_record, _parent, _signal, onEvent) => {
+    failAppend = true;
+    onEvent({
+      type: "message_end",
+      message: {
+        role: "assistant",
+        provider: "fixture",
+        model: "test",
+        stopReason: "stop",
+        content: [{ type: "text", text: "preserved partial answer" }],
+        usage: {
+          input: 10,
+          output: 5,
+          cacheRead: 0,
+          cacheWrite: 0,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.001 },
+        },
+        timestamp: Date.now(),
+      },
+    });
+  };
+
+  const coordinator = createSubagentCoordinator({ store: flakyStore, runner });
+  const ctx = {
+    cwd: "/tmp/repo",
+    availableModels: ["fixture/test"],
+    inheritedModel: "fixture/test",
+    isProjectTrusted: () => false,
+  };
+  try {
+    const { created } = coordinator.create([{ task: "write-heavy" }], ctx);
+    const id = created[0].id;
+    const waited = await coordinator.wait([id], { timeoutMs: 2000 });
+    assert.equal(waited.results[0].status, "failed");
+    assert.match(waited.results[0].error ?? "", /ENOSPC: disk full/);
+    assert.equal(waited.results[0].output, "preserved partial answer");
+    assert.equal(coordinator.readMessages(id).length, 1);
+  } finally {
+    await coordinator.close();
   }
 });

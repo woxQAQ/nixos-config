@@ -45,7 +45,19 @@ let
     ../home/agents
     {
       modules.agents = {
-        profile = "full";
+        cli = [
+          "antigravity-cli"
+          "claude-code"
+          "grok"
+        ];
+        desktop = [
+          "antigravity-hub"
+          "bb-desktop"
+          "delta"
+          "orca"
+          "t3code"
+        ];
+        dsh.enable = true;
       };
     }
     ../home/public/profiles/workstation.nix

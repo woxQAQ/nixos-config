@@ -25,9 +25,11 @@ let
     ../home/agents
     {
       modules.agents = {
-        profile = "terminal";
-        extraPackages = [
-          inputs.llm-agents.packages.${system}.codebuddy-code
+        cli = [
+          "antigravity-cli"
+          "claude-code"
+          "codebuddy-code"
+          "grok"
         ];
       };
     }

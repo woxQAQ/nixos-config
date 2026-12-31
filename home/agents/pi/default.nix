@@ -3,13 +3,10 @@
   mylib,
   dotfilesDir,
   config,
-  pi-agy,
   ...
 }:
 let
-  cfg = config.modules.agents;
   mkMutable = mylib.mkMutable dotfilesDir config;
-  hasAgy = cfg.profile == "terminal" || cfg.profile == "full";
 
   # Match Pi's auto-discovery rules so helper directories (lib/) and dev
   # metadata (package.json, lockfiles) stay out of ~/.pi/agent/extensions/.
@@ -39,21 +36,9 @@ let
   );
 in
 {
-  assertions = [
-    {
-      assertion = !(lib.elem "pi-agy" localExtensionNames);
-      message = "Local Pi extension 'pi-agy' conflicts with the pi-agy flake input.";
-    }
-  ];
-
-  home.file =
-    localExtensions
-    // lib.optionalAttrs hasAgy {
-      ".pi/agent/extensions/pi-agy".source = pi-agy;
-    }
-    // {
-      ".pi/agent/themes".source = mkMutable ./themes;
-    };
+  home.file = localExtensions // {
+    ".pi/agent/themes".source = mkMutable ./themes;
+  };
 
   # Earlier generations linked `.pi/agent/extensions` as a whole-directory
   # symlink into the repo checkout. Remove that symlink before linkGeneration

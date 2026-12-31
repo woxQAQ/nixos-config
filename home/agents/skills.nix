@@ -5,6 +5,7 @@
   ...
 }:
 let
+  catalog = import ./catalog.nix;
   tuicr = llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.tuicr;
 
   # Packaging includes every upstream skill; this list controls agent exposure.
@@ -44,7 +45,7 @@ let
         source:
         map (name: {
           inherit name;
-          path = "${pkgs.agent-skills}/share/skills/agent-skills/${source}/${name}";
+          path = catalog.upstreamSkillPath pkgs source name;
         })
       ) enabledSkills
     )
@@ -68,14 +69,11 @@ let
       }
     ];
   skillNames = map (skill: skill.name) selectedSkills;
-  skillPath = [
-    ".codex/skills"
-    ".pi/agent/skills"
-    ".grok/skills"
-    ".agents/skills"
-    ".claude/skills"
-    ".gemini/config/skills"
-  ];
+  skillDirs = lib.concatLists (
+    lib.mapAttrsToList (
+      _: harness: lib.optional (harness ? skillsDir) harness.skillsDir
+    ) catalog.harnesses
+  );
 in
 {
   assertions = [
@@ -100,7 +98,7 @@ in
           name = "${target}/${skill.name}";
           value.source = skill.path;
         }) selectedSkills
-      ) skillPath
+      ) skillDirs
     );
   };
 }

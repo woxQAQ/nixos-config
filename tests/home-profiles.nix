@@ -188,7 +188,7 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
         name:
         builtins.head (builtins.attrValues hosts.${name}.config.home-manager.users);
       checkPiExtensions =
-        name: expectAgy:
+        name:
         let
           home = homeOf name;
           files = home.home.file;
@@ -196,17 +196,114 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
         assert !(files ? ".pi/agent/extensions");
         assert !(files ? ".pi/agent/extensions/lib");
         assert !(files ? ".pi/agent/extensions/package.json");
+        assert !(files ? ".pi/agent/extensions/pi-agy");
         assert files ? ".pi/agent/extensions/subagent.ts";
-        assert (files ? ".pi/agent/extensions/pi-agy") == expectAgy;
-        assert
-          expectAgy
-          -> (files.".pi/agent/extensions/pi-agy".source == flake.inputs.pi-agy);
         assert home.home.activation ? migratePiExtensionsDir;
         true;
     in
-    assert checkPiExtensions "woxQAQ" true;
-    assert checkPiExtensions "woxMac" true;
-    assert checkPiExtensions "woxMac-m1" true;
-    assert checkPiExtensions "selfcloud" false;
+    assert checkPiExtensions "woxQAQ";
+    assert checkPiExtensions "woxMac";
+    assert checkPiExtensions "woxMac-m1";
+    assert checkPiExtensions "selfcloud";
+    true;
+  agentsConfig =
+    let
+      homeOf =
+        name:
+        builtins.head (builtins.attrValues hosts.${name}.config.home-manager.users);
+      pkgNamesOf =
+        home: map (package: package.pname or package.name) home.home.packages;
+      checkAgents =
+        name: expected:
+        let
+          home = homeOf name;
+          pkgs = pkgNamesOf home;
+          actual = {
+            cli = home.modules.agents.cli;
+            desktop = home.modules.agents.desktop;
+            dsh = home.programs.dsh-wox.enable;
+            deltaInstructions = home.xdg.configFile ? "delta/AGENTS.md";
+            hasPi = lib.elem "pi" pkgs;
+            hasClaude = lib.elem "claude-code" pkgs;
+            hasCodebuddy = lib.elem "codebuddy-code" pkgs;
+            hasDsh = lib.elem "dsh" pkgs;
+            hasOrca = lib.elem "orca" pkgs;
+          };
+        in
+        assert lib.assertMsg (actual == expected)
+          "agentsConfig.${name}: expected ${builtins.toJSON expected}, got ${builtins.toJSON actual}";
+        assert home.home.file ? ".pi/agent/APPEND_SYSTEM.md";
+        assert home.home.file ? ".codex/AGENTS.md";
+        true;
+    in
+    assert checkAgents "selfcloud" {
+      cli = [ ];
+      desktop = [ ];
+      dsh = false;
+      deltaInstructions = false;
+      hasPi = true;
+      hasClaude = false;
+      hasCodebuddy = false;
+      hasDsh = false;
+      hasOrca = false;
+    };
+    assert checkAgents "woxMac-m1" {
+      cli = [
+        "antigravity-cli"
+        "claude-code"
+        "codebuddy-code"
+        "grok"
+      ];
+      desktop = [ ];
+      dsh = false;
+      deltaInstructions = false;
+      hasPi = true;
+      hasClaude = true;
+      hasCodebuddy = true;
+      hasDsh = false;
+      hasOrca = false;
+    };
+    assert checkAgents "woxQAQ" {
+      cli = [
+        "antigravity-cli"
+        "claude-code"
+        "grok"
+      ];
+      desktop = [
+        "antigravity-hub"
+        "bb-desktop"
+        "delta"
+        "orca"
+        "t3code"
+      ];
+      dsh = true;
+      deltaInstructions = true;
+      hasPi = true;
+      hasClaude = true;
+      hasCodebuddy = false;
+      hasDsh = true;
+      hasOrca = true;
+    };
+    assert checkAgents "woxMac" {
+      cli = [
+        "antigravity-cli"
+        "claude-code"
+        "grok"
+      ];
+      desktop = [
+        "antigravity-hub"
+        "bb-desktop"
+        "delta"
+        "orca"
+        "t3code"
+      ];
+      dsh = true;
+      deltaInstructions = false;
+      hasPi = true;
+      hasClaude = true;
+      hasCodebuddy = false;
+      hasDsh = true;
+      hasOrca = true;
+    };
     true;
 }

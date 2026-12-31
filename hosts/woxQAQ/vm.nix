@@ -14,6 +14,7 @@ in
   environment.systemPackages = with pkgs; [
     docker-compose
     bindfs
+    android-tools
     waydroid-helper
   ];
   systemd = {

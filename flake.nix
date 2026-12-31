@@ -110,11 +110,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    pi-agy = {
-      url = "github:woxQAQ/pi-agy";
-      flake = false;
-    };
-
     secrets = {
       url = "git+ssh://git@github.com/woxQAQ/nix-secrets.git?shallow=1";
       flake = false;

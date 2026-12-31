@@ -1,6 +1,5 @@
 import {
   type AgentSessionEvent,
-  type ExtensionContext,
   createAgentSessionRuntime,
   createAgentSessionServices,
   createAgentSessionFromServices,
@@ -24,10 +23,24 @@ function isSubagentAllowedTool(name: string): boolean {
   );
 }
 
+/** Minimal parent session facts needed to inherit project trust for the child cwd. */
+export interface SubagentParentContext {
+  readonly cwd: string;
+  readonly isProjectTrusted: () => boolean;
+}
+
+/** Execution seam satisfied by `runSubagentSession` in production and scripted runners in tests. */
+export type SubagentRunner = (
+  record: Readonly<SubagentAttempt>,
+  parent: SubagentParentContext,
+  signal: AbortSignal,
+  onEvent: (event: AgentSessionEvent) => void,
+) => Promise<void>;
+
 /** One isolated conversation, with tools and project resources rooted at the attempt's cwd. */
 export async function runSubagentSession(
-  record: SubagentAttempt,
-  parent: ExtensionContext,
+  record: Readonly<SubagentAttempt>,
+  parent: SubagentParentContext,
   signal: AbortSignal,
   onEvent: (event: AgentSessionEvent) => void,
 ): Promise<void> {

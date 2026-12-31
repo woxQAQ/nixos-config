@@ -16,8 +16,11 @@ use llm-agents flake to apply agent.
 
 ## Layout
 
-- default.nix: packages and generated global instructions for each agent
-- skills.nix: mounts the skills packaged in pkg/agent-skills (plus the one shipped with obelisk-cli) into each agent's dotfiles
+- `catalog.nix`: internal registry of agent names, harness dotfile targets, and upstream skill path helpers
+- `options.nix`: host-level options (`modules.agents.{cli, desktop, dsh.enable, extraPackages}`)
+- `default.nix`: common base (`pi`, shared toolchain, generated global instructions) plus host-selected CLI/desktop agents
+- `dsh.nix`: optional DeepSeek Harness (`dsh-wox`) distribution gated by `modules.agents.dsh.enable`
+- `skills.nix`: mounts the skills packaged in `pkg/agent-skills` (plus `obelisk-cli`, `tuicr`, and local repo skills) into each harness's skills directory
 
 ## Pi 终端工具
 
@@ -29,8 +32,7 @@ use llm-agents flake to apply agent.
 
 本地扩展按条目从 `home/agents/pi/extensions/` 建立可写链接到
 `~/.pi/agent/extensions/`，修改已有扩展后在 Pi 中执行 `/reload` 即可生效，新增
-扩展文件需要重新 switch。`terminal` 和 `full` profile 还会将 `pi-agy` flake
-input 链接为 `~/.pi/agent/extensions/pi-agy`（与 `antigravity-cli` 同步启用）。
+扩展文件需要重新 switch。
 
 ## Skills
 

@@ -8,23 +8,39 @@
   ...
 }:
 let
+  catalog = import ./catalog.nix;
   cfg = config.modules.agents;
   agents = llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
-  agentNames = [
-    "pi"
-  ]
-  ++ lib.optionals (cfg.profile == "terminal" || cfg.profile == "full") [
-    "grok"
-    # "amp"
-    # "amp-desktop"
-    "claude-code"
-    "antigravity-cli"
-  ];
-  providerNames = [
+  isLinux = pkgs.stdenv.hostPlatform.isLinux;
+
+  # Base agent installed on every host importing home/agents, plus host-selected CLIs.
+  cliPackageNames = lib.unique ([ "pi" ] ++ cfg.cli);
+
+  # Expose enabled CLI agents that t3code supports as provider backends.
+  t3codeProviders = lib.filter (name: lib.elem name cliPackageNames) [
     "claude-code"
     "grok"
     "pi"
   ];
+
+  desktopPackages = {
+    antigravity-hub = [ agents.antigravity-hub ];
+    bb-desktop = [ pkgs.bb-desktop ];
+    # delta-bin only ships Linux binaries (pkg/delta-bin), so Delta stays
+    # unavailable on Darwin even when listed by a shared desktop preset.
+    delta = lib.optional isLinux pkgs.delta-bin;
+    orca = [ agents.orca ];
+    t3code = [
+      (pkgs.t3code-desktop.override {
+        t3code = pkgs.t3code.override {
+          providerPackages = map (name: agents.${name}) t3codeProviders;
+        };
+      })
+    ];
+  };
+
+  hasDelta = isLinux && lib.elem "delta" cfg.desktop;
+
   mkAgentInstructions =
     {
       includeBashEditGuideance ? true,
@@ -55,7 +71,7 @@ let
       For any project that is not nixos configuration, The only places nix code and notes can live
       is flake.nix, devenv.nix and the reference nix code they depend on.
 
-      For any project that is not a nixos configuration, the nix code MUST be organized like
+      For any project that is not nixos configuration, the nix code MUST be organized like
       .
       ├── nix/ # codes flake.nix depend on
       ├── flake.lock
@@ -94,7 +110,24 @@ let
       - Prefer eliminate special cases by redesigning data struct first, then consider adding code paths.
       - Follow project commit history's convention. Use scoped commits for new projects.
     '';
+
   defaultInstructions = mkAgentInstructions { };
+
+  harnessInstructionFiles = builtins.listToAttrs (
+    lib.concatLists (
+      lib.mapAttrsToList (
+        _: harness:
+        lib.optional (harness ? instructions) {
+          name = harness.instructions.path;
+          value.text =
+            if harness.instructions.codemode or false then
+              mkAgentInstructions { codemode = true; }
+            else
+              defaultInstructions;
+        }
+      ) catalog.harnesses
+    )
+  );
 in
 {
   imports = [
@@ -104,9 +137,10 @@ in
     ./pi
     ./tuicr
   ];
+
   home = {
     packages =
-      (map (name: agents.${name}) agentNames)
+      (map (name: agents.${name}) cliPackageNames)
       ++ [
         # Keep tools required by the global agent instructions available.
         pkgs.uv
@@ -115,37 +149,13 @@ in
         pkgs.neuve
         agents.rtk
       ]
-      ++ lib.optionals (cfg.profile == "full") (
-        [
-          agents.antigravity-hub
-          pkgs.bb-desktop
-          agents.orca
-          (pkgs.t3code-desktop.override {
-            t3code = pkgs.t3code.override {
-              providerPackages = map (name: agents.${name}) providerNames;
-            };
-          })
-        ]
-        # delta-bin only ships Linux binaries (pkg/delta-bin), so Delta
-        # stays unavailable on Darwin.
-        ++ lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.delta-bin
-      )
+      ++ lib.concatMap (name: desktopPackages.${name}) cfg.desktop
       ++ cfg.extraPackages;
-    file = {
-      ".codex/AGENTS.md".text = mkAgentInstructions {
-        includeBashEditGuideance = true;
-      };
-      ".gemini/config/AGENTS.md".text = mkAgentInstructions { };
-      ".kimi-code/AGENTS.md".text = mkAgentInstructions { };
-      # will be injected into system prompt
-      ".pi/agent/APPEND_SYSTEM.md".text = mkAgentInstructions { codemode = true; };
-      ".grok/AGENTS.md".text = defaultInstructions;
-      # ".config/amp/AGENTS.md".text = defaultInstructions;
-      # ".claude/CLAUDE.md".text = agentInstructions;
-    }
-    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-      "${config.home.homeDirectory}/.config/delta/AGENTS.md".text =
-        defaultInstructions;
-    };
+
+    file = harnessInstructionFiles;
+  };
+
+  xdg.configFile = lib.optionalAttrs hasDelta {
+    "delta/AGENTS.md".text = defaultInstructions;
   };
 }
