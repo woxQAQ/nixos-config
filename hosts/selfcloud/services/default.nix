@@ -3,6 +3,7 @@
   imports = [
     ./samba.nix
     ./jellyfin.nix
+    ./libretv.nix
     ./qbittorrent.nix
     ./sftpgo.nix
     ./gitea.nix

@@ -93,6 +93,13 @@ in
             };
           }
           {
+            LibreTV = {
+              href = "https://libretv.selfcloud.lan/";
+              description = "影视搜索与在线播放";
+              siteMonitor = "http://127.0.0.1:8083/";
+            };
+          }
+          {
             qBittorrent = {
               href = "https://qbittorrent.selfcloud.lan/";
               description = "下载任务";

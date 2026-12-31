@@ -32,6 +32,10 @@ in
         reverse_proxy 127.0.0.1:8096
       '';
 
+      "libretv.selfcloud.lan".extraConfig = ''
+        reverse_proxy 127.0.0.1:8083
+      '';
+
       "suwayomi.selfcloud.lan".extraConfig = ''
         reverse_proxy 127.0.0.1:${toString config.services.suwayomi-server.settings.server.port}
       '';
