@@ -52,24 +52,6 @@ let
     url = "https://github.com/Innei/artideck/releases/download/v${version}/adeck-hook-${platform.target}";
     hash = platform.hookHash;
   };
-
-  skillNames = {
-    artifacts = [
-      "artifacts"
-      "interface-craft"
-    ];
-    full = [
-      "artifacts"
-      "brainstorming"
-      "design-system"
-      "executing-specs"
-      "interface-craft"
-      "product-structure"
-      "route"
-      "using-git-worktrees"
-      "verifying"
-    ];
-  };
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "artideck";
@@ -186,55 +168,37 @@ stdenvNoCC.mkDerivation (finalAttrs: {
           "$stage/sidecars/artifacts/sidecar.json" > "$stage/sidecars/artifacts/sidecar.json.tmp"
         mv "$stage/sidecars/artifacts/sidecar.json.tmp" "$stage/sidecars/artifacts/sidecar.json"
 
-        # 3. Export mode-filtered skills trees for harnesses that consume flat skills.
-        mkdir -p "$out/share/artideck/skills/artifacts" "$out/share/artideck/skills/full"
-        for skill in ${lib.escapeShellArgs skillNames.artifacts}; do
-          cp -r "$stage/skills/$skill" "$out/share/artideck/skills/artifacts/$skill"
-        done
-        for skill in ${lib.escapeShellArgs skillNames.full}; do
-          cp -r "$stage/skills/$skill" "$out/share/artideck/skills/full/$skill"
-        done
+        # 3. Stage hook/sidecar/extension plugin bundles without upstream SKILL.md files.
+        #    Skills are maintained separately in home/agents/skills/artideck/; plugins keep
+        #    only `skills/artifacts/app` because hooks and sidecars source helper scripts there.
 
-        # 4. Stage per-harness plugin bundles for both `artifacts` and `full` modes.
-        for mode in artifacts full; do
-          # Claude Code plugin (~/.claude/skills/{adeck-lite,adeck})
-          claudeDir="$out/share/artideck/plugins/$mode/claude"
-          mkdir -p "$claudeDir/hook/target/release"
-          cp -r "$stage/.claude-plugin" "$stage/hooks" "$stage/monitors" "$stage/package.json" "$claudeDir/"
-          cp -r "$out/share/artideck/skills/$mode" "$claudeDir/skills"
-          rm -f "$claudeDir/hooks/hooks-antigravity.json" "$claudeDir/hooks/hooks-cursor.json"
-          claudePluginName="adeck"
-          if [ "$mode" = "artifacts" ]; then
-            claudePluginName="adeck-lite"
-          fi
-          jq --arg name "$claudePluginName" '.name = $name' \
-            "$claudeDir/.claude-plugin/plugin.json" > "$claudeDir/.claude-plugin/plugin.json.tmp"
-          mv "$claudeDir/.claude-plugin/plugin.json.tmp" "$claudeDir/.claude-plugin/plugin.json"
-          ln -s "$appDir/bin/adeck-hook" "$claudeDir/hook/target/release/adeck-hook"
+        # Claude Code plugin (~/.claude/skills/adeck-lite)
+        claudeDir="$out/share/artideck/plugins/claude"
+        mkdir -p "$claudeDir/skills/artifacts" "$claudeDir/hook/target/release"
+        cp -r "$stage/.claude-plugin" "$stage/hooks" "$stage/monitors" "$stage/package.json" "$claudeDir/"
+        cp -r "$stage/skills/artifacts/app" "$claudeDir/skills/artifacts/app"
+        rm -f "$claudeDir/hooks/hooks-antigravity.json" "$claudeDir/hooks/hooks-cursor.json"
+        jq '.name = "adeck-lite"' \
+          "$claudeDir/.claude-plugin/plugin.json" > "$claudeDir/.claude-plugin/plugin.json.tmp"
+        mv "$claudeDir/.claude-plugin/plugin.json.tmp" "$claudeDir/.claude-plugin/plugin.json"
+        ln -s "$appDir/bin/adeck-hook" "$claudeDir/hook/target/release/adeck-hook"
 
-          # Antigravity plugin (~/.gemini/config/plugins/adeck)
-          agyDir="$out/share/artideck/plugins/$mode/antigravity"
-          mkdir -p "$agyDir/hook/target/release"
-          cp -r "$stage/.antigravity-plugin" "$stage/assets" "$stage/hooks" "$stage/sidecars" "$stage/package.json" "$agyDir/"
-          cp -r "$out/share/artideck/skills/$mode" "$agyDir/skills"
-          cp "$agyDir/hooks/hooks-antigravity.json" "$agyDir/hooks.json"
-          rm -f "$agyDir/hooks/hooks.json" "$agyDir/hooks/hooks-cursor.json" "$agyDir/hooks/hooks-antigravity.json"
-          ln -s "$appDir/bin/adeck-hook" "$agyDir/hook/target/release/adeck-hook"
+        # Antigravity plugin (~/.gemini/config/plugins/adeck)
+        agyDir="$out/share/artideck/plugins/antigravity"
+        mkdir -p "$agyDir/skills/artifacts" "$agyDir/hook/target/release"
+        cp -r "$stage/.antigravity-plugin" "$stage/assets" "$stage/hooks" "$stage/sidecars" "$stage/package.json" "$agyDir/"
+        cp -r "$stage/skills/artifacts/app" "$agyDir/skills/artifacts/app"
+        cp "$agyDir/hooks/hooks-antigravity.json" "$agyDir/hooks.json"
+        rm -f "$agyDir/hooks/hooks.json" "$agyDir/hooks/hooks-cursor.json" "$agyDir/hooks/hooks-antigravity.json"
+        ln -s "$appDir/bin/adeck-hook" "$agyDir/hook/target/release/adeck-hook"
 
-          # Pi extension bundle (~/.pi/agent/extensions/artideck)
-          # Skills are mounted separately under ~/.pi/agent/skills/ so we omit
-          # `pi.skills` from package.json and keep only app helpers (+ route in full mode).
-          piDir="$out/share/artideck/plugins/$mode/pi"
-          mkdir -p "$piDir/skills/artifacts" "$piDir/hook/target/release"
-          cp -r "$stage/.pi" "$piDir/"
-          cp -r "$stage/skills/artifacts/app" "$piDir/skills/artifacts/app"
-          if [ "$mode" = "full" ]; then
-            mkdir -p "$piDir/skills/route"
-            cp "$stage/skills/route/SKILL.md" "$piDir/skills/route/SKILL.md"
-          fi
-          jq 'del(.pi.skills, .omp)' "$stage/package.json" > "$piDir/package.json"
-          ln -s "$appDir/bin/adeck-hook" "$piDir/hook/target/release/adeck-hook"
-        done
+        # Pi extension bundle (~/.pi/agent/extensions/artideck)
+        piDir="$out/share/artideck/plugins/pi"
+        mkdir -p "$piDir/skills/artifacts" "$piDir/hook/target/release"
+        cp -r "$stage/.pi" "$piDir/"
+        cp -r "$stage/skills/artifacts/app" "$piDir/skills/artifacts/app"
+        jq 'del(.pi.skills, .omp)' "$stage/package.json" > "$piDir/package.json"
+        ln -s "$appDir/bin/adeck-hook" "$piDir/hook/target/release/adeck-hook"
 
         install -Dm444 "${pluginSrc}/LICENSE" "$out/share/licenses/artideck/LICENSE-plugin-MIT"
         install -Dm444 "$appDir/LICENSE" "$out/share/licenses/artideck/LICENSE-app"
@@ -265,7 +229,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
     # Skill launcher resolves the packaged CLI completely offline (no npm on PATH).
     launcherVersion="$(PATH="${nodejs}/bin" "${nodejs}/bin/node" \
-      "$out/share/artideck/skills/artifacts/artifacts/app/adeck.cjs" \
+      "$out/share/artideck/plugins/pi/skills/artifacts/app/adeck.cjs" \
       --version --format json)"
     printf '%s\n' "$launcherVersion" | jq -e --arg v "${version}" '
       .schema == "ryugi.cli/v1"
@@ -277,41 +241,44 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     jq -e --arg v "${version}" '.version == $v' \
       "$out/share/artideck/extension/manifest.json" > /dev/null
 
-    # Verify all staged harness plugin layouts for both modes.
-    for mode in artifacts full; do
-      claudeDir="$out/share/artideck/plugins/$mode/claude"
-      agyDir="$out/share/artideck/plugins/$mode/antigravity"
-      piDir="$out/share/artideck/plugins/$mode/pi"
+    # Verify all staged hook-only harness plugin layouts.
+    claudeDir="$out/share/artideck/plugins/claude"
+    agyDir="$out/share/artideck/plugins/antigravity"
+    piDir="$out/share/artideck/plugins/pi"
 
-      test -f "$claudeDir/.claude-plugin/plugin.json"
-      test -f "$claudeDir/hooks/hooks.json"
-      test -f "$claudeDir/monitors/monitors.json"
-      test -x "$claudeDir/hook/target/release/adeck-hook"
+    test -f "$claudeDir/.claude-plugin/plugin.json"
+    jq -e '.name == "adeck-lite"' "$claudeDir/.claude-plugin/plugin.json" > /dev/null
+    test -f "$claudeDir/hooks/hooks.json"
+    test -f "$claudeDir/monitors/monitors.json"
+    test -f "$claudeDir/skills/artifacts/app/hook-bin.sh"
+    test -x "$claudeDir/hook/target/release/adeck-hook"
 
-      test -f "$agyDir/.antigravity-plugin/plugin.json"
-      test -f "$agyDir/hooks.json"
-      test ! -e "$agyDir/hooks/hooks.json"
-      test -f "$agyDir/sidecars/artifacts/sidecar.json"
-      test -x "$agyDir/hook/target/release/adeck-hook"
+    test -f "$agyDir/.antigravity-plugin/plugin.json"
+    test -f "$agyDir/hooks.json"
+    test ! -e "$agyDir/hooks/hooks.json"
+    test -f "$agyDir/sidecars/artifacts/sidecar.json"
+    test -f "$agyDir/skills/artifacts/app/output-bootstrap.cjs"
+    test -x "$agyDir/hook/target/release/adeck-hook"
 
-      test -f "$piDir/package.json"
-      test -f "$piDir/.pi/extensions/ryugi.ts"
-      test -x "$piDir/hook/target/release/adeck-hook"
-      jq -e '.pi.extensions == ["./.pi/extensions/ryugi.ts"] and (.pi.skills == null)' \
-        "$piDir/package.json" > /dev/null
-    done
+    test -f "$piDir/package.json"
+    test -f "$piDir/.pi/extensions/ryugi.ts"
+    test -f "$piDir/skills/artifacts/app/output-bootstrap.cjs"
+    test -x "$piDir/hook/target/release/adeck-hook"
+    jq -e '.pi.extensions == ["./.pi/extensions/ryugi.ts"] and (.pi.skills == null)' \
+      "$piDir/package.json" > /dev/null
 
-    test ! -e "$out/share/artideck/skills/artifacts/route"
-    test -f "$out/share/artideck/skills/full/route/SKILL.md"
-    test ! -e "$out/share/artideck/plugins/artifacts/pi/skills/route"
-    test -f "$out/share/artideck/plugins/full/pi/skills/route/SKILL.md"
+    # No upstream SKILL.md files leak into packaged plugins.
+    test -z "$(find "$out/share/artideck" -name 'SKILL.md')"
+
+    # SessionStart hooks skip route bootstrap cleanly on both Antigravity and Claude Code.
+    agySessionOut="$(ANTIGRAVITY_AGENT=1 "$agyDir/hooks/session-start" < /dev/null)"
+    test "$agySessionOut" = "{}"
+
+    claudeSessionOut="$(CLAUDE_PLUGIN_ROOT="$claudeDir" CLAUDE_PLUGIN_DATA="$TMPDIR/adeck-lite" "$claudeDir/hooks/session-start" < /dev/null)"
+    test -z "$claudeSessionOut"
 
     runHook postInstallCheck
   '';
-
-  passthru = {
-    inherit skillNames;
-  };
 
   meta = {
     description = "Interactive artifacts workbench, CLI, browser extension, and coding-agent integrations";

@@ -90,7 +90,6 @@ in
                 "orca"
                 "t3code"
               ];
-              artideck.mode = "full";
             };
           }
           ../home/public/profiles/workstation.nix

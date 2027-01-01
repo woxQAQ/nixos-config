@@ -8,7 +8,6 @@ let
   cfg = config.modules.agents;
   artCfg = cfg.artideck;
   inherit (pkgs) artideck;
-  inherit (artCfg) mode;
 
   # Mirror home/agents/default.nix: pi is always installed on hosts importing home/agents.
   cliPackageNames = lib.unique ([ "pi" ] ++ cfg.cli);
@@ -18,16 +17,6 @@ let
   hasAntigravity =
     lib.elem "antigravity-cli" cliPackageNames
     || lib.elem "antigravity-hub" cfg.desktop;
-  hasGrok = lib.elem "grok" cliPackageNames;
-  hasSharedSkillsAgent =
-    lib.elem "codebuddy-code" cliPackageNames
-    || lib.any (name: lib.elem name cfg.desktop) [
-      "bb-desktop"
-      "delta"
-      "lody"
-      "orca"
-      "t3code"
-    ];
 
   hasBrowser =
     pkgs.stdenv.hostPlatform.isDarwin
@@ -35,16 +24,6 @@ let
     || config.programs.google-chrome.enable;
 
   extensionDir = "${config.xdg.dataHome}/artideck/extension";
-  claudePluginName = if mode == "full" then "adeck" else "adeck-lite";
-
-  mkSkillEntries =
-    targetDir:
-    builtins.listToAttrs (
-      map (name: {
-        name = "${targetDir}/${name}";
-        value.source = "${artideck}/share/artideck/skills/${mode}/${name}";
-      }) artideck.skillNames.${mode}
-    );
 in
 lib.mkIf artCfg.enable {
   home = {
@@ -56,27 +35,22 @@ lib.mkIf artCfg.enable {
       RYUGI_NO_UPDATE_CHECK = "1";
     };
 
-    # Mount each harness's native Artideck integration only when that agent is enabled.
-    # Claude Code and Antigravity ship skills inside their plugin bundles, so we omit
-    # duplicate flat skill links in ~/.claude/skills and ~/.gemini/config/skills.
+    # Mount each harness's hook/sidecar/extension bundle only when that agent is enabled.
+    # The thin `artideck` skill itself is distributed through home/agents/skills.nix so
+    # every harness gets a single copy without upstream workflow skills or route injection.
     file =
-      lib.optionalAttrs hasPi (
-        {
-          ".pi/agent/extensions/artideck".source =
-            "${artideck}/share/artideck/plugins/${mode}/pi";
-        }
-        // mkSkillEntries ".pi/agent/skills"
-      )
+      lib.optionalAttrs hasPi {
+        ".pi/agent/extensions/artideck".source =
+          "${artideck}/share/artideck/plugins/pi";
+      }
       // lib.optionalAttrs hasClaude {
-        ".claude/skills/${claudePluginName}".source =
-          "${artideck}/share/artideck/plugins/${mode}/claude";
+        ".claude/skills/adeck-lite".source =
+          "${artideck}/share/artideck/plugins/claude";
       }
       // lib.optionalAttrs hasAntigravity {
         ".gemini/config/plugins/adeck".source =
-          "${artideck}/share/artideck/plugins/${mode}/antigravity";
-      }
-      // lib.optionalAttrs hasGrok (mkSkillEntries ".grok/skills")
-      // lib.optionalAttrs hasSharedSkillsAgent (mkSkillEntries ".agents/skills");
+          "${artideck}/share/artideck/plugins/antigravity";
+      };
 
     # Remove legacy imperative shims from `npx artideck install` that would shadow
     # our Nix-managed `adeck`/`ryugi` binaries on PATH.

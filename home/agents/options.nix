@@ -35,25 +35,10 @@ in
 
     artideck = {
       enable =
-        (lib.mkEnableOption "Artideck CLI, browser extension, and enabled-agent integrations")
+        (lib.mkEnableOption "Artideck CLI, browser extension, and enabled-agent hook integrations")
         // {
           default = true;
         };
-
-      mode = lib.mkOption {
-        type = lib.types.enum [
-          "artifacts"
-          "full"
-        ];
-        default = "artifacts";
-        description = ''
-          Artideck content mode:
-          - `artifacts`: nine artifact formats (`artifacts` + `interface-craft` skills),
-            browser extension, and live comment-delivery hooks without workflow bootstrap.
-          - `full`: adds the workflow skills (`brainstorming`, `executing-specs`, `verifying`,
-            `using-git-worktrees`, `route`, etc.) and injects the `route` bootstrap at session start.
-        '';
-      };
     };
   };
 }

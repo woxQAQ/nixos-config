@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   llm-agents,
   pkgs,
@@ -67,7 +68,11 @@ let
         name = "deslopify";
         path = ./skills/deslopify;
       }
-    ];
+    ]
+    ++ lib.optional config.modules.agents.artideck.enable {
+      name = "artideck";
+      path = ./skills/artideck;
+    };
   skillNames = map (skill: skill.name) selectedSkills;
   skillDirs = lib.concatLists (
     lib.mapAttrsToList (
