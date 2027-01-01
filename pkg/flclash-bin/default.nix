@@ -150,7 +150,13 @@ let
     # In a bubblewrap user namespace SO_PEERCRED maps the root Core to the
     # overflow UID. Use nix-ld to keep the GUI in the host user namespace.
     export NIX_LD_LIBRARY_PATH="${lib.makeLibraryPath linuxAppLibraries}"
-    export PATH="${lib.makeBinPath [ pkgs.xdg-utils ]}:$PATH"
+    # FlClash discovers gsettings on PATH for desktops such as Umbriel.
+    export PATH="${
+      lib.makeBinPath [
+        pkgs.glib
+        pkgs.xdg-utils
+      ]
+    }:$PATH"
     exec ${linuxUnpacked}/opt/FlClash/FlClash "$@"
   '';
 
