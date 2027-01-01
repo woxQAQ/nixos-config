@@ -31,8 +31,8 @@ let
     delta = lib.optional isLinux pkgs.delta-bin;
     orca = [ agents.orca ];
     t3code = [
-      (pkgs.t3code-desktop.override {
-        t3code = pkgs.t3code.override {
+      (agents.t3code-desktop.override {
+        t3code = agents.t3code.override {
           providerPackages = map (name: agents.${name}) t3codeProviders;
         };
       })
@@ -131,7 +131,6 @@ let
 in
 {
   imports = [
-    ./dsh.nix
     ./skills.nix
     ./options.nix
     ./pi
@@ -146,7 +145,6 @@ in
         pkgs.uv
         pkgs.pnpm
         pkgs.devenv
-        pkgs.neuve
         agents.rtk
       ]
       ++ lib.concatMap (name: desktopPackages.${name}) cfg.desktop

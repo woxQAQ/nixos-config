@@ -248,12 +248,10 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
           actual = {
             cli = home.modules.agents.cli;
             desktop = home.modules.agents.desktop;
-            dsh = home.programs.dsh-wox.enable;
             deltaInstructions = home.xdg.configFile ? "delta/AGENTS.md";
             hasPi = lib.elem "pi" pkgs;
             hasClaude = lib.elem "claude-code" pkgs;
             hasCodebuddy = lib.elem "codebuddy-code" pkgs;
-            hasDsh = lib.elem "dsh" pkgs;
             hasOrca = lib.elem "orca" pkgs;
           };
         in
@@ -266,12 +264,10 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
     assert checkAgents "selfcloud" {
       cli = [ ];
       desktop = [ ];
-      dsh = false;
       deltaInstructions = false;
       hasPi = true;
       hasClaude = false;
       hasCodebuddy = false;
-      hasDsh = false;
       hasOrca = false;
     };
     assert checkAgents "woxMac-m1" {
@@ -282,12 +278,10 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
         "grok"
       ];
       desktop = [ ];
-      dsh = false;
       deltaInstructions = false;
       hasPi = true;
       hasClaude = true;
       hasCodebuddy = true;
-      hasDsh = false;
       hasOrca = false;
     };
     assert checkAgents "woxQAQ" {
@@ -303,12 +297,10 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
         "orca"
         "t3code"
       ];
-      dsh = true;
       deltaInstructions = true;
       hasPi = true;
       hasClaude = true;
       hasCodebuddy = false;
-      hasDsh = true;
       hasOrca = true;
     };
     assert checkAgents "woxMac" {
@@ -324,12 +316,10 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
         "orca"
         "t3code"
       ];
-      dsh = true;
       deltaInstructions = false;
       hasPi = true;
       hasClaude = true;
       hasCodebuddy = false;
-      hasDsh = true;
       hasOrca = true;
     };
     true;

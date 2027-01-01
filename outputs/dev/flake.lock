@@ -370,23 +370,6 @@
         "type": "github"
       }
     },
-    "graph": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1794602431,
-        "narHash": "sha256-z7xTxmKhMmudgZvjwKiRrR+ujDGpSgwhq2wlcsyoxpM=",
-        "owner": "NeuveAI",
-        "repo": "neuve-graph",
-        "rev": "bd99ee8f2a84d1cf0ac95f5e770ac368c0f2a576",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NeuveAI",
-        "repo": "neuve-graph",
-        "rev": "bd99ee8f2a84d1cf0ac95f5e770ac368c0f2a576",
-        "type": "github"
-      }
-    },
     "helix": {
       "inputs": {
         "nixpkgs": [
@@ -507,28 +490,6 @@
       "original": {
         "owner": "neovim",
         "repo": "neovim",
-        "type": "github"
-      }
-    },
-    "neuve": {
-      "inputs": {
-        "graph": "graph",
-        "nixpkgs": [
-          "root",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1797744440,
-        "narHash": "sha256-y0h+ywYaegBJsrMqP/KULYF3woq9R1ejnqAYLcWoHTc=",
-        "owner": "woxQAQ",
-        "repo": "neuve",
-        "rev": "a1be0c7037a03d8718123d08b25fd5ed3fc5f842",
-        "type": "github"
-      },
-      "original": {
-        "owner": "woxQAQ",
-        "repo": "neuve",
         "type": "github"
       }
     },
@@ -912,22 +873,6 @@
         "type": "github"
       }
     },
-    "pi-agy": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1797842299,
-        "narHash": "sha256-5MsYyFUrqPgCXz1pyXdO1fWxOuHTzz57oR0i3IdaWxc=",
-        "owner": "woxQAQ",
-        "repo": "pi-agy",
-        "rev": "7d16ef5bb142cc11e57e8f87b97b5f0e5b78b8e3",
-        "type": "github"
-      },
-      "original": {
-        "owner": "woxQAQ",
-        "repo": "pi-agy",
-        "type": "github"
-      }
-    },
     "root": {
       "inputs": {
         "git-hooks": "git-hooks",
@@ -949,7 +894,6 @@
         "home-manager": "home-manager",
         "llm-agents": "llm-agents",
         "luciole": "luciole",
-        "neuve": "neuve",
         "nix-darwin": "nix-darwin",
         "nixos-wsl": "nixos-wsl",
         "nixpkgs": "nixpkgs_2",
@@ -963,9 +907,7 @@
         "noctalia-greeter": "noctalia-greeter",
         "nu_scripts": "nu_scripts",
         "obelisk": "obelisk",
-        "pi-agy": "pi-agy",
         "secrets": "secrets",
-        "t3code": "t3code",
         "tuios": "tuios",
         "umbriel": "umbriel",
         "woxVim": "woxVim"
@@ -1077,27 +1019,6 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
-        "type": "github"
-      }
-    },
-    "t3code": {
-      "inputs": {
-        "nixpkgs": [
-          "root",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1797854675,
-        "narHash": "sha256-sApYuFGQBSdVUUPZLMSWJe7muewkPskyYRdZYUzZ0WA=",
-        "owner": "woxQAQ",
-        "repo": "t3code",
-        "rev": "46975acf200670368767a75f19aa9397996cb198",
-        "type": "github"
-      },
-      "original": {
-        "owner": "woxQAQ",
-        "repo": "t3code",
         "type": "github"
       }
     },

@@ -57,7 +57,6 @@ let
           "orca"
           "t3code"
         ];
-        dsh.enable = true;
       };
     }
     ../home/public/profiles/workstation.nix

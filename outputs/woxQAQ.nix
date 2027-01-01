@@ -84,13 +84,12 @@ in
                 "grok"
               ];
               desktop = [
-                "antigravity-hub"
                 "bb-desktop"
                 "delta"
                 "orca"
                 "t3code"
+                "lody"
               ];
-              dsh.enable = true;
             };
           }
           ../home/public/profiles/workstation.nix

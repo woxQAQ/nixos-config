@@ -17,9 +17,8 @@ use llm-agents flake to apply agent.
 ## Layout
 
 - `catalog.nix`: internal registry of agent names, harness dotfile targets, and upstream skill path helpers
-- `options.nix`: host-level options (`modules.agents.{cli, desktop, dsh.enable, extraPackages}`)
+- `options.nix`: host-level options (`modules.agents.{cli, desktop, extraPackages}`)
 - `default.nix`: common base (`pi`, shared toolchain, generated global instructions) plus host-selected CLI/desktop agents
-- `dsh.nix`: optional DeepSeek Harness (`dsh-wox`) distribution gated by `modules.agents.dsh.enable`
 - `skills.nix`: mounts the skills packaged in `pkg/agent-skills` (plus `obelisk-cli`, `tuicr`, and local repo skills) into each harness's skills directory
 
 ## Pi 终端工具

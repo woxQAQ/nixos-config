@@ -22,12 +22,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    dsh-wox = {
-      # url = "github:woxQAQ/dsh-wox";
-      url = "git+ssh://git@github.com/woxQAQ/dsh-wox.git?shallow=1";
-      # inputs.llm-agents.follows = "llm-agents";
-    };
-
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";
@@ -52,11 +46,6 @@
 
     luciole = {
       url = "github:noctalia-dev/luciole/v1.2.0";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    neuve = {
-      url = "github:woxQAQ/neuve";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -113,11 +102,6 @@
     secrets = {
       url = "git+ssh://git@github.com/woxQAQ/nix-secrets.git?shallow=1";
       flake = false;
-    };
-
-    t3code = {
-      url = "github:woxQAQ/t3code";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     tuios = {

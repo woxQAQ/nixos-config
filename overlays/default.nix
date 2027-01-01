@@ -98,7 +98,6 @@ in
       };
       magpie = callPackage ../pkg/magpie { };
       maka = callPackage ../pkg/maka { };
-      neuve = inputs.neuve.packages.${prev.stdenv.hostPlatform.system}.neuve;
       obelisk-cli = callPackage ../pkg/obelisk-cli {
         obelisk-cli = inputs.obelisk.packages.${prev.stdenv.hostPlatform.system}.cli;
       };
@@ -109,11 +108,6 @@ in
       removemacai = callPackage ../pkg/removemacai { };
       yozai-font = callPackage ../pkg/yozai-font { };
       resource-han-rounded = callPackage ../pkg/resource-han-rounded { };
-      inherit (inputs.t3code.packages.${prev.stdenv.hostPlatform.system})
-        t3code
-        t3code-desktop
-        t3code-unwrapped
-        ;
       winc = callPackage ../pkg/winc { };
       zed-editor-bin = callPackage ../pkg/zed-editor-bin { };
     };

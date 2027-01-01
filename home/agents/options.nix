@@ -25,8 +25,6 @@ in
       '';
     };
 
-    dsh.enable = lib.mkEnableOption "DeepSeek Harness (dsh-wox) and its configured plugins and MCP bundles";
-
     extraPackages = lib.mkOption {
       type = lib.types.listOf lib.types.package;
       default = [ ];
