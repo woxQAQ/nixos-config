@@ -21,67 +21,40 @@ def validate-nix [text: string] {
 }
 
 def apply-plan [plan: record, directory: path] {
-    if 'command' in $plan {
-        for file in $plan.files {
-            if (open --raw $file.path) != $file.original {
-                error make {msg: $"File changed while preparing update: ($file.path)"}
-            }
+    let multi = ('files' in $plan)
+    let files = if $multi { $plan.files } else { [$plan] }
+    if ($files | is-empty) {
+        error make {msg: 'Updater returned an empty file plan'}
+    }
+    let root = $directory | path expand
+    let targets = $files | each {|file| $file.path | path expand }
+    if ($targets | uniq | length) != ($targets | length) {
+        error make {msg: 'Updater returned duplicate target paths'}
+    }
+    for file in $files {
+        let target = $file.path | path expand
+        let allowed = if $multi {
+            ($target | path dirname) == $root and ($target | str ends-with '.nix')
+        } else {
+            $target == ($root | path join default.nix)
         }
-        try {
-            let execution = (
-                with-env $plan.environment { run-external ...$plan.command }
-                | complete
-            )
-            if $execution.exit_code != 0 {
-                error make {
-                    msg: ($execution.stdout + $execution.stderr)
-                }
-            }
-            if $execution.stdout != '' { print $execution.stdout }
-        } catch {|err|
-            for file in $plan.files {
-                $file.original | save --raw --force $file.path
-            }
-            error make {msg: $err.msg}
+        if not $allowed {
+            error make {msg: $"Updater returned an unexpected target path: ($file.path)"}
         }
-    } else {
-        let multi = ('files' in $plan)
-        let files = if $multi { $plan.files } else { [$plan] }
-        if ($files | is-empty) {
-            error make {msg: 'Updater returned an empty file plan'}
+        validate-nix $file.updated
+        if (open --raw $file.path) != $file.original {
+            error make {msg: $"File changed while preparing update: ($file.path)"}
         }
-        let root = $directory | path expand
-        let targets = $files | each {|file| $file.path | path expand }
-        if ($targets | uniq | length) != ($targets | length) {
-            error make {msg: 'Updater returned duplicate target paths'}
-        }
+    }
+    try {
         for file in $files {
-            let target = $file.path | path expand
-            let allowed = if $multi {
-                ($target | path dirname) == $root and ($target | str ends-with '.nix')
-            } else {
-                $target == ($root | path join default.nix)
-            }
-            if not $allowed {
-                error make {
-                    msg: $"Updater returned an unexpected target path: ($file.path)"
-                }
-            }
-            validate-nix $file.updated
-            if (open --raw $file.path) != $file.original {
-                error make {msg: $"File changed while preparing update: ($file.path)"}
-            }
+            $file.updated | save --raw --force $file.path
         }
-        try {
-            for file in $files {
-                $file.updated | save --raw --force $file.path
-            }
-        } catch {|err|
-            for file in $files {
-                $file.original | save --raw --force $file.path
-            }
-            error make {msg: $err.msg}
+    } catch {|err|
+        for file in $files {
+            $file.original | save --raw --force $file.path
         }
+        error make {msg: $err.msg}
     }
 }
 
@@ -136,7 +109,11 @@ def main [
         let directory = $repo_root | path join pkg $group.package
         let updater = $directory | path join update.nu
         if not ($updater | path exists) {
-            print --stderr $"Skipping ($group.package): missing update.nu."
+            $failures = (
+                $failures
+                | append {package: $group.package, error: 'missing update.nu'}
+            )
+            print --stderr $"Failed to update ($group.package): missing update.nu."
             continue
         }
         print --stderr $"Updating ($group.package)…"

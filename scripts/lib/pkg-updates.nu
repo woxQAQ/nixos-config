@@ -145,20 +145,3 @@ export def github-tags [repo: string, prefix: string, current: string] {
         }
     }
 }
-
-export def npm-release [file: path, package: string] {
-    let current = (nix-string $file version)
-    result $package $current {
-        let registry = (
-            $env.NPM_CONFIG_REGISTRY?
-            | default 'https://registry.npmjs.org'
-            | str trim --right --char '/'
-        )
-        let encoded = $package | url encode --all
-        let release = (http get --max-time 20sec $"($registry)/($encoded)/latest")
-        {
-            version: $release.version
-            url: $"https://www.npmjs.com/package/($package)/v/($release.version)"
-        }
-    }
-}

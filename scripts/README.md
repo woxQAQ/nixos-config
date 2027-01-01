@@ -46,7 +46,7 @@ nu pkg/agent-skills/check-update.nu
 
 GitHub 的 `latest` 是其指定的 release，不一定是数值最大的 tag。例如上游可能把较老版本标成 latest，此时会报告 `ahead`。
 
-统一入口完成所有检查后，只要有 `error` 就返回退出码 `1`；发现更新本身不导致失败。单包脚本返回 JSON 数据，来源级查询错误保留在数组内；统一入口根据这些记录决定退出码。缺少检查脚本的包也会明确报告错误。
+统一入口完成所有检查后，只要有 `error` 就返回退出码 `1`；发现更新本身不导致失败。单包脚本返回 JSON 数据，来源级查询错误保留在数组内；统一入口根据这些记录决定退出码。没有 `check-update.nu` 的包返回 `skipped`（`source` 为空），不查询上游也不导致失败。
 
 GitHub 认证依次采用 `GITHUB_TOKEN`、`GH_TOKEN`、`gh auth token`；没有凭据则匿名查询，限流会作为错误报告。每个 HTTP 请求最多等待 20 秒。支持 `GITHUB_API_URL` 和 `NPM_CONFIG_REGISTRY` 覆盖 API 地址；默认分别为 `https://api.github.com` 和 `https://registry.npmjs.org`。
 
@@ -76,7 +76,7 @@ nu scripts/update-pkgs.nu magpie --all
 
 Noto 的特殊更新逻辑位于 `pkg/inter-noto-sans-sc/update.nu`，仅更新外部 Noto URL 与 hash。`scripts/lib/pkg-update.nu` 保留通用的替换、预取和更新计划处理。
 
-更新入口需要 Nushell、Nix 和 `mktemp`。查询失败的来源会显示错误，其他可用来源仍可选择；任一查询或更新失败，最终退出码为 `1`。取消选择不修改包。脚本不提交 Git、不切换系统配置。
+更新入口需要 Nushell、Nix 和 `mktemp`。查询失败的来源会显示错误，其他可用来源仍可选择；任一查询失败、缺少 `update.nu` 或更新失败，最终退出码均为 `1`（单个包更新失败不影响其余已选包继续执行）。取消选择不修改包。脚本不提交 Git、不切换系统配置。
 
 ## 新增包
 
