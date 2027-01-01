@@ -87,6 +87,7 @@ in
       inter-noto-sans-sc = callPackage ../pkg/inter-noto-sans-sc { };
       ioskeley-chillround = callPackage ../pkg/ioskeley-chillround { };
       jscpd = callPackage ../pkg/jscpd { };
+      lody = callPackage ../pkg/lody { };
       # Vendored from nixpkgs: upstream package is unmaintained and stuck at 5.x.
       maa-assistant-arknights = callPackage ../pkg/maa-assistant-arknights { };
       # Vendored from nixpkgs: stuck at 0.5.x; link the vendored core instead of

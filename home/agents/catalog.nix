@@ -12,6 +12,7 @@
     "antigravity-hub"
     "bb-desktop"
     "delta"
+    "lody"
     "orca"
     "t3code"
   ];

@@ -29,6 +29,7 @@ let
     # delta-bin only ships Linux binaries (pkg/delta-bin), so Delta stays
     # unavailable on Darwin even when listed by a shared desktop preset.
     delta = lib.optional isLinux pkgs.delta-bin;
+    lody = [ pkgs.lody ];
     orca = [ agents.orca ];
     t3code = [
       (agents.t3code-desktop.override {
@@ -40,6 +41,16 @@ let
   };
 
   hasDelta = isLinux && lib.elem "delta" cfg.desktop;
+  hasLody = lib.elem "lody" cfg.desktop;
+
+  lodyManagedRuntimeFiles = lib.optionalAttrs hasLody (
+    lib.mapAttrs' (
+      _: runtime:
+      lib.nameValuePair runtime.targetRelPath {
+        source = runtime;
+      }
+    ) pkgs.lody.managedRuntimes
+  );
 
   mkAgentInstructions =
     {
@@ -150,7 +161,7 @@ in
       ++ lib.concatMap (name: desktopPackages.${name}) cfg.desktop
       ++ cfg.extraPackages;
 
-    file = harnessInstructionFiles;
+    file = harnessInstructionFiles // lodyManagedRuntimeFiles;
   };
 
   xdg.configFile = lib.optionalAttrs hasDelta {

@@ -1,0 +1,114 @@
+{
+  "antigravity": {
+    "version": "1.6.1",
+    "platforms": {
+      "linux-x64": {
+        "fileName": "antigravity-1.6.1-linux-x64.tar.zst",
+        "sha256": "ce7fdaae542ea2ab50d9e2b6655c9fae07f206c91dbea0e6f91ff4902765b96d",
+        "size": 120090908,
+        "cmd": "agy"
+      },
+      "darwin-arm64": {
+        "fileName": "antigravity-1.6.1-darwin-arm64.tar.zst",
+        "sha256": "40559502fb55a565ebd0a467ef8b4ada787b0a80e126cf2fa81ba370ff900d47",
+        "size": 98057253,
+        "cmd": "agy"
+      }
+    }
+  },
+  "claude-code": {
+    "version": "2.1.354",
+    "stripComponents": 1,
+    "platforms": {
+      "linux-x64": {
+        "fileName": "anthropic-ai-claude-agent-sdk-linux-x64-0.3.354.tar.zst",
+        "sha256": "ead4217161b4825569f12ea2620f1dccd2b2a09689ef4040255daa1ff4c47ce5",
+        "size": 145394481,
+        "cmd": "claude"
+      },
+      "darwin-arm64": {
+        "fileName": "anthropic-ai-claude-agent-sdk-darwin-arm64-0.3.354.tar.zst",
+        "sha256": "73f3b16a64088ba90cb4fe0bf789f8f275c5d31a20a4dc6085817b83a2af86af",
+        "size": 135148977,
+        "cmd": "claude"
+      }
+    }
+  },
+  "codex": {
+    "version": "0.179.0",
+    "platforms": {
+      "linux-x64": {
+        "fileName": "codex-package-x86_64-unknown-linux-musl.tar.zst",
+        "sha256": "daf02ac341775c7f08048d370ea7f65d7c9faeac4f6b88827a5cf5bd57a7e1c9",
+        "size": 146944580,
+        "cmd": "bin/codex"
+      },
+      "darwin-arm64": {
+        "fileName": "codex-package-aarch64-apple-darwin.tar.zst",
+        "sha256": "238b618b9d06f0e9dafd13dca7af322ff28a0f0776ec698b66f061c73fea2ac8",
+        "size": 127596734,
+        "cmd": "bin/codex"
+      }
+    }
+  },
+  "devin": {
+    "version": "3000.17.27",
+    "platforms": {
+      "linux-x64": {
+        "fileName": "devin-3000.17.27-linux-x64.tar.zst",
+        "sha256": "13ee890f52ca8a4d4a3698d7f4faba037a1c2cdb7b0e7281573e0a042680f77a",
+        "size": 78642220,
+        "cmd": "bin/devin"
+      },
+      "darwin-arm64": {
+        "fileName": "devin-3000.17.27-darwin-arm64.tar.zst",
+        "sha256": "79627a97d19c2117f1447a1348018a20c082de297cd7da144d9820f9655ef96e",
+        "size": 72234063,
+        "cmd": "bin/devin"
+      }
+    }
+  },
+  "grok-build": {
+    "version": "1.0.116",
+    "platforms": {
+      "linux-x64": {
+        "fileName": "xai-official-grok-linux-x64-1.0.116.tar.zst",
+        "sha256": "b3113670d45a5af7ff766a11b78a340ed73577cc1d9fae19e834dc5868988188",
+        "size": 72543002,
+        "cmd": "grok"
+      },
+      "darwin-arm64": {
+        "fileName": "xai-official-grok-darwin-arm64-1.0.116.tar.zst",
+        "sha256": "2d18a500a5b099f02dff4120d9f0d0c7bd05164ecc8193fe6b8accf5a2797c0c",
+        "size": 67309607,
+        "cmd": "grok"
+      }
+    }
+  },
+  "kimi-code": {
+    "version": "2.7.3-lody.4154880133c2",
+    "kind": "node-package",
+    "minNodeVersion": "22.19.0",
+    "platforms": {
+      "node": {
+        "fileName": "lody-kimi-code-2.7.3-lody.4154880133c2-1f71b68be9b323dd.tar.zst",
+        "sha256": "1f71b68be9b323dd0a399197ef880be55e7659559e90a6007409d9322ca3314f",
+        "size": 3592613,
+        "cmd": "package/dist/main.mjs"
+      }
+    }
+  },
+  "pi": {
+    "version": "0.2.0-lody.6d0dcebbd151",
+    "kind": "node-package",
+    "minNodeVersion": "22.19.0",
+    "platforms": {
+      "node": {
+        "fileName": "lody-pi-0.2.0-lody.6d0dcebbd151-42d674cc98d8750a.tar.zst",
+        "sha256": "42d674cc98d8750a0c724c751e94fae975a7cd6365c084798e994f5e135cc5fb",
+        "size": 17580897,
+        "cmd": "package/dist/index.js"
+      }
+    }
+  }
+}

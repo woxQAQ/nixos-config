@@ -67,7 +67,6 @@ in
     magpie
     raft-desktop
     obsidian
-    bitwarden-desktop
 
     # ssh desktop client
     remmina

@@ -34,6 +34,12 @@
     trustedInterfaces = [ "tailscale0" ];
   };
 
+  # Install at the system level so polkitd picks up com.bitwarden.Bitwarden.policy
+  # from /run/current-system/sw/share/polkit-1/actions for Polkit unlock.
+  environment.systemPackages = [
+    pkgs.bitwarden-desktop
+  ];
+
   programs = {
     localsend.enable = true;
     clash-verge = {

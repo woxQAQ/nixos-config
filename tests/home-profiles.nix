@@ -249,6 +249,9 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
             cli = home.modules.agents.cli;
             desktop = home.modules.agents.desktop;
             deltaInstructions = home.xdg.configFile ? "delta/AGENTS.md";
+            hasLodyManagedRuntimes = lib.all (
+              runtime: home.home.file ? ${runtime.targetRelPath}
+            ) (builtins.attrValues hosts.${name}.pkgs.lody.managedRuntimes);
             hasPi = lib.elem "pi" pkgs;
             hasClaude = lib.elem "claude-code" pkgs;
             hasCodebuddy = lib.elem "codebuddy-code" pkgs;
@@ -265,6 +268,7 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
       cli = [ ];
       desktop = [ ];
       deltaInstructions = false;
+      hasLodyManagedRuntimes = false;
       hasPi = true;
       hasClaude = false;
       hasCodebuddy = false;
@@ -279,6 +283,7 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
       ];
       desktop = [ ];
       deltaInstructions = false;
+      hasLodyManagedRuntimes = false;
       hasPi = true;
       hasClaude = true;
       hasCodebuddy = true;
@@ -291,13 +296,14 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
         "grok"
       ];
       desktop = [
-        "antigravity-hub"
         "bb-desktop"
         "delta"
+        "lody"
         "orca"
         "t3code"
       ];
       deltaInstructions = true;
+      hasLodyManagedRuntimes = true;
       hasPi = true;
       hasClaude = true;
       hasCodebuddy = false;
@@ -317,6 +323,7 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
         "t3code"
       ];
       deltaInstructions = false;
+      hasLodyManagedRuntimes = false;
       hasPi = true;
       hasClaude = true;
       hasCodebuddy = false;

@@ -86,9 +86,9 @@ in
               desktop = [
                 "bb-desktop"
                 "delta"
+                # "lody"
                 "orca"
                 "t3code"
-                "lody"
               ];
             };
           }
