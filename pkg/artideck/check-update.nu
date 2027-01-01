@@ -5,6 +5,6 @@ const package_file = path self default.nix
 
 def main [] {
     [
-        (github-release $package_file 'concord-net/FlClash')
+        (github-release $package_file 'Innei/artideck')
     ] | to json
 }

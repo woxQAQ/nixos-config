@@ -8,5 +8,7 @@ def main [updates: string] {
     release-plan $package_file $rows [
         $"https://github.com/concord-net/FlClash/releases/download/v($v)/FlClash-($v)-macos-arm64.dmg"
         $"https://github.com/concord-net/FlClash/releases/download/v($v)/FlClash-($v)-macos-amd64.dmg"
+        $"https://github.com/concord-net/FlClash/releases/download/v($v)/FlClash-($v)-linux-amd64.deb"
+        $"https://github.com/concord-net/FlClash/releases/download/v($v)/FlClash-($v)-linux-arm64.deb"
     ] | to json
 }

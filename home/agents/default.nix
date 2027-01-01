@@ -142,6 +142,7 @@ let
 in
 {
   imports = [
+    ./artideck
     ./skills.nix
     ./options.nix
     ./pi

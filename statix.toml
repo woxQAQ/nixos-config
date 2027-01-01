@@ -4,6 +4,9 @@ disabled = [
   "bool_simplification",
   # Too noisy with HM's flat `home.file.x.source` style; not worth fixing by hand.
   "repeated_keys",
+  # Style preference; explicit `a = a;` / `a = b.a;` is often clearer than `inherit`.
+  "manual_inherit",
+  "manual_inherit_from",
   # Not actually deprecated
   "deprecated_is_null",
   "faster_groupby",

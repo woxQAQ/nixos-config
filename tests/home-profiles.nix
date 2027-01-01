@@ -330,4 +330,157 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
       hasOrca = true;
     };
     true;
+  artideck =
+    let
+      homeOf =
+        host: builtins.head (builtins.attrValues host.config.home-manager.users);
+      pkgNamesOf =
+        home: map (package: package.pname or package.name) home.home.packages;
+      checkArtideck =
+        name: host: expected:
+        let
+          home = homeOf host;
+          files = home.home.file;
+          pkgs = pkgNamesOf home;
+          extArg = "--load-extension=${home.xdg.dataHome}/artideck/extension";
+          actual = {
+            hasPackage = lib.elem "artideck" pkgs;
+            hasPiExt = files ? ".pi/agent/extensions/artideck";
+            hasPiArtifacts = files ? ".pi/agent/skills/artifacts";
+            hasPiRoute = files ? ".pi/agent/skills/route";
+            hasClaudeLite = files ? ".claude/skills/adeck-lite";
+            hasClaudeFull = files ? ".claude/skills/adeck";
+            hasClaudeFlatArtifacts = files ? ".claude/skills/artifacts";
+            hasAgyPlugin = files ? ".gemini/config/plugins/adeck";
+            hasAgyFlatArtifacts = files ? ".gemini/config/skills/artifacts";
+            hasGrokArtifacts = files ? ".grok/skills/artifacts";
+            hasSharedArtifacts = files ? ".agents/skills/artifacts";
+            hasExtensionActivation = home.home.activation ? installArtideckExtension;
+            hasChromiumLoadExtension = lib.elem extArg home.programs.chromium.commandLineArgs;
+          };
+        in
+        assert lib.assertMsg (actual == expected)
+          "artideck.${name}: expected ${builtins.toJSON expected}, got ${builtins.toJSON actual}";
+        true;
+      woxFull = hosts.woxQAQ.extendModules {
+        modules = [
+          {
+            home-manager.users.woxQAQ.modules.agents.artideck.mode = "full";
+          }
+        ];
+      };
+      woxDisabled = hosts.woxQAQ.extendModules {
+        modules = [
+          {
+            home-manager.users.woxQAQ.modules.agents.artideck.enable = false;
+          }
+        ];
+      };
+    in
+    assert checkArtideck "selfcloud" hosts.selfcloud {
+      hasPackage = true;
+      hasPiExt = true;
+      hasPiArtifacts = true;
+      hasPiRoute = false;
+      hasClaudeLite = false;
+      hasClaudeFull = false;
+      hasClaudeFlatArtifacts = false;
+      hasAgyPlugin = false;
+      hasAgyFlatArtifacts = false;
+      hasGrokArtifacts = false;
+      hasSharedArtifacts = false;
+      hasExtensionActivation = false;
+      hasChromiumLoadExtension = false;
+    };
+    assert checkArtideck "woxQAQ" hosts.woxQAQ {
+      hasPackage = true;
+      hasPiExt = true;
+      hasPiArtifacts = true;
+      hasPiRoute = false;
+      hasClaudeLite = true;
+      hasClaudeFull = false;
+      hasClaudeFlatArtifacts = false;
+      hasAgyPlugin = true;
+      hasAgyFlatArtifacts = false;
+      hasGrokArtifacts = true;
+      hasSharedArtifacts = true;
+      hasExtensionActivation = true;
+      hasChromiumLoadExtension = true;
+    };
+    assert checkArtideck "woxMac" hosts.woxMac {
+      hasPackage = true;
+      hasPiExt = true;
+      hasPiArtifacts = true;
+      hasPiRoute = false;
+      hasClaudeLite = true;
+      hasClaudeFull = false;
+      hasClaudeFlatArtifacts = false;
+      hasAgyPlugin = true;
+      hasAgyFlatArtifacts = false;
+      hasGrokArtifacts = true;
+      hasSharedArtifacts = true;
+      hasExtensionActivation = true;
+      hasChromiumLoadExtension = false;
+    };
+    assert checkArtideck "woxMac-m1" hosts.woxMac-m1 {
+      hasPackage = true;
+      hasPiExt = true;
+      hasPiArtifacts = true;
+      hasPiRoute = false;
+      hasClaudeLite = true;
+      hasClaudeFull = false;
+      hasClaudeFlatArtifacts = false;
+      hasAgyPlugin = true;
+      hasAgyFlatArtifacts = false;
+      hasGrokArtifacts = true;
+      hasSharedArtifacts = true;
+      hasExtensionActivation = true;
+      hasChromiumLoadExtension = false;
+    };
+    assert checkArtideck "windows-vm1" hosts.windows-vm1 {
+      hasPackage = false;
+      hasPiExt = false;
+      hasPiArtifacts = false;
+      hasPiRoute = false;
+      hasClaudeLite = false;
+      hasClaudeFull = false;
+      hasClaudeFlatArtifacts = false;
+      hasAgyPlugin = false;
+      hasAgyFlatArtifacts = false;
+      hasGrokArtifacts = false;
+      hasSharedArtifacts = false;
+      hasExtensionActivation = false;
+      hasChromiumLoadExtension = false;
+    };
+    assert checkArtideck "woxQAQ-full" woxFull {
+      hasPackage = true;
+      hasPiExt = true;
+      hasPiArtifacts = true;
+      hasPiRoute = true;
+      hasClaudeLite = false;
+      hasClaudeFull = true;
+      hasClaudeFlatArtifacts = false;
+      hasAgyPlugin = true;
+      hasAgyFlatArtifacts = false;
+      hasGrokArtifacts = true;
+      hasSharedArtifacts = true;
+      hasExtensionActivation = true;
+      hasChromiumLoadExtension = true;
+    };
+    assert checkArtideck "woxQAQ-disabled" woxDisabled {
+      hasPackage = false;
+      hasPiExt = false;
+      hasPiArtifacts = false;
+      hasPiRoute = false;
+      hasClaudeLite = false;
+      hasClaudeFull = false;
+      hasClaudeFlatArtifacts = false;
+      hasAgyPlugin = false;
+      hasAgyFlatArtifacts = false;
+      hasGrokArtifacts = false;
+      hasSharedArtifacts = false;
+      hasExtensionActivation = false;
+      hasChromiumLoadExtension = false;
+    };
+    true;
 }

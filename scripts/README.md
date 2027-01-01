@@ -76,9 +76,7 @@ nu scripts/update-pkgs.nu magpie --all
 
 Noto 的特殊更新逻辑位于 `pkg/inter-noto-sans-sc/update.nu`，仅更新外部 Noto URL 与 hash。`scripts/lib/pkg-update.nu` 保留通用的替换、预取和更新计划处理。
 
-FlClash 使用包内的原生 Nushell 流程，更新带子模块的源码、Go/Rust 依赖 hash、Dart lock，并构建完整包。它需要 Linux，当前通过 `nixosConfigurations.woxQAQ.pkgs` 使用本仓库的依赖集。统一入口在执行前保存 `default.nix`、`pubspec.lock.json`、`git-hashes.json`，更新或构建失败时恢复这三个文件。旧的 `pkg/flclash/update.sh` 已删除。
-
-更新入口需要 Nushell、Nix 和 `mktemp`；FlClash 若找不到 `nix-prefetch-git`，会通过本仓库固定的 nixpkgs 运行它。查询失败的来源会显示错误，其他可用来源仍可选择；任一查询或更新失败，最终退出码为 `1`。取消选择不修改包。脚本不提交 Git、不切换系统配置。
+更新入口需要 Nushell、Nix 和 `mktemp`。查询失败的来源会显示错误，其他可用来源仍可选择；任一查询或更新失败，最终退出码为 `1`。取消选择不修改包。脚本不提交 Git、不切换系统配置。
 
 ## 新增包
 

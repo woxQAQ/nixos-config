@@ -10,7 +10,7 @@ let
   linuxPkgs = linuxHost.pkgs;
   darwinPkgs = darwinHost.pkgs;
   mirrorLib = (import ../lib { inherit lib; }).mkGithubMirror linuxPkgs;
-  inherit (mirrorLib) mirrors npmMirrors;
+  inherit (mirrorLib) mirrors npmMirrors cratesMirrors;
 
   expectedFor = url: (map (prefix: "${prefix}${url}") mirrors) ++ [ url ];
   expectedNpmFor =
@@ -37,7 +37,27 @@ let
       maa.buildInputs;
   fastdeployUrl = "https://github.com/MaaXYZ/FastDeploy/archive/${fastdeploy.src.rev}.tar.gz";
 
-  flclashSrc = linuxPkgs.flclash.core.src;
+  flclash = linuxPkgs.flclash;
+  flclashUrl = "https://github.com/concord-net/FlClash/releases/download/v${flclash.version}/FlClash-${flclash.version}-linux-amd64.deb";
+  mirroredSubmoduleSrc = mirrorLib.fetchFromGitHub {
+    owner = "concord-net";
+    repo = "FlClash";
+    tag = "v${flclash.version}";
+    hash = lib.fakeHash;
+    fetchSubmodules = true;
+  };
+  vanillaSubmoduleSrc = linuxPkgs.fetchFromGitHub {
+    owner = "concord-net";
+    repo = "FlClash";
+    tag = "v${flclash.version}";
+    hash = lib.fakeHash;
+    fetchSubmodules = true;
+  };
+  vanillaMaaCliCargoDeps = linuxPkgs.rustPlatform.fetchCargoVendor {
+    pname = linuxPkgs.maa-cli.pname;
+    inherit (linuxPkgs.maa-cli) version src;
+    hash = linuxPkgs.maa-cli.cargoDeps.vendorStaging.outputHash;
+  };
 
   waydroidHelper =
     lib.findFirst (p: (p.pname or "") == "waydroid-helper")
@@ -65,12 +85,9 @@ let
     tag = "v${maa.version}";
     hash = maa.src.outputHash;
   };
-  vanillaFlclashSrc = linuxPkgs.fetchFromGitHub {
-    owner = "concord-net";
-    repo = "FlClash";
-    inherit (flclashSrc) tag preFetch;
-    hash = flclashSrc.outputHash;
-    fetchSubmodules = true;
+  vanillaFlclashSrc = linuxPkgs.fetchurl {
+    url = flclashUrl;
+    hash = flclash.src.outputHash;
   };
 
   privateFetchurl = mirrorLib.fetchurl {
@@ -109,6 +126,8 @@ in
     assert magpie.src.url == magpieUrl;
     assert lib.elem "--connect-timeout" magpie.src.curlOptsList;
     assert magpie.src.outPath == vanillaMagpieSrc.outPath;
+    assert flclash.src.urls == expectedFor flclashUrl;
+    assert flclash.src.outPath == vanillaFlclashSrc.outPath;
     true;
 
   rawFetchurl =
@@ -143,10 +162,16 @@ in
 
   fetchFromGitHubSubmodules =
     assert lib.any (lib.hasSuffix "fetchgit-mirror-builder.sh") (
-      map toString flclashSrc.args
+      map toString mirroredSubmoduleSrc.args
     );
-    assert flclashSrc.githubMirrorPrefixes == mirrors;
-    assert flclashSrc.outPath == vanillaFlclashSrc.outPath;
+    assert mirroredSubmoduleSrc.githubMirrorPrefixes == mirrors;
+    assert mirroredSubmoduleSrc.outPath == vanillaSubmoduleSrc.outPath;
+    true;
+
+  cargoVendorMirror =
+    assert
+      linuxPkgs.maa-cli.cargoDeps.vendorStaging.cratesMirrorPrefixes == cratesMirrors;
+    assert linuxPkgs.maa-cli.cargoDeps.outPath == vanillaMaaCliCargoDeps.outPath;
     true;
 
   privateAndNixpkgsIsolation =

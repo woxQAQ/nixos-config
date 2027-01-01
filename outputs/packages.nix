@@ -19,7 +19,7 @@
       // lib.optionalAttrs isLinux {
         # Vendored MAA stack: long source builds that users should not pay for
         # on every machine, so cache them via cicd_cache.yaml.
-        inherit (pkgs) flclash maa-assistant-arknights maa-cli;
+        inherit (pkgs) maa-assistant-arknights maa-cli;
       };
     in
     {

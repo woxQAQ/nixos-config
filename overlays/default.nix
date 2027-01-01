@@ -51,33 +51,16 @@ in
       # In-tree packages from pkg/, exposed as pkgs.<name>.
       agent-skills = callPackage ../pkg/agent-skills { };
       altserver-linux = callPackage ../pkg/altserver-linux { };
+      artideck = callPackage ../pkg/artideck { };
       bb-desktop = callPackage ../pkg/bb-desktop { };
       chillroundf = callPackage ../pkg/chillroundf { };
       codiff = callPackage ../pkg/codiff { };
       computer-use-linux = callPackage ../pkg/computer-use-linux { };
       delta-bin = callPackage ../pkg/delta-bin { };
-      # On Darwin, repackage the official signed macOS DMG; on Linux, build from
-      # source (vendored from nixpkgs after upstream dropped flclash).
-      # Keep Flutter, GTK, and Dart FFI on one package set. Loading two
-      # SQLite builds in the same process crashes sqlite3_initialize.
+      # Repackage official releases: signed .dmg on macOS, FHS-wrapped .deb on
+      # Linux (avoids patching ELF binaries whose SHA-256 chain is verified at runtime).
       flclash-bin = callPackage ../pkg/flclash-bin { };
-      flclash =
-        if prev.stdenv.hostPlatform.isDarwin then
-          final.flclash-bin
-        else
-          let
-            flutterPkgs = mkNixpkgs inputs.nixpkgs-flutter prev.stdenv.hostPlatform.system;
-          in
-          callPackage ../pkg/flclash {
-            inherit (flutterPkgs)
-              flutter350
-              sqlite
-              glib
-              gtk3
-              keybinder3
-              libayatana-appindicator
-              ;
-          };
+      flclash = final.flclash-bin;
       flclash-collector = callPackage ../pkg/flclash-collector { };
       # Browser sign-in is broken until the Linux protocol branch lands upstream;
       # the same override also fixes the Wayland flags the C wrapper mangled.

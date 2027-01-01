@@ -554,22 +554,6 @@
         "type": "github"
       }
     },
-    "nixpkgs-flutter": {
-      "locked": {
-        "lastModified": 1797114510,
-        "narHash": "sha256-HP6tfBcWUV5az179SR6fhdIQY+RLzvBHYAN33oWTlBw=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "a60df1921423a251f84dc025f63f47759067c949",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "a60df1921423a251f84dc025f63f47759067c949",
-        "type": "github"
-      }
-    },
     "nixpkgs-stable": {
       "locked": {
         "lastModified": 1767051569,
@@ -820,7 +804,6 @@
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-darwin": "nixpkgs-darwin",
         "nixpkgs-fast": "nixpkgs-fast",
-        "nixpkgs-flutter": "nixpkgs-flutter",
         "nixpkgs-stable": "nixpkgs-stable",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "nixvim": "nixvim",

@@ -86,10 +86,11 @@ in
               desktop = [
                 "bb-desktop"
                 "delta"
-                # "lody"
+                "lody"
                 "orca"
                 "t3code"
               ];
+              artideck.mode = "full";
             };
           }
           ../home/public/profiles/workstation.nix

@@ -2,58 +2,191 @@
   lib,
   stdenvNoCC,
   fetchurl,
-  _7zz,
+  _7zz ? null,
+  dpkg ? null,
+  buildFHSEnv ? null,
+  writeShellScript,
 }:
 let
-  archMap = {
-    aarch64 = "arm64";
-    x86_64 = "amd64";
-  };
-  arch =
-    archMap.${stdenvNoCC.hostPlatform.parsed.cpu.name}
-      or (throw "Unsupported architecture: ${stdenvNoCC.hostPlatform.parsed.cpu.name}");
-  hashes = {
-    arm64 = "sha256-1695ZBFJO1290HcdSNfrg7smd9o0cBNKglWkZsiJpJg=";
-    amd64 = "sha256-t8915CLFYFraZoSFhRNWlEeWjujEYjpLWghn/SWCcSs=";
-  };
-in
-stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = "flclash-bin";
   version = "0.9.7";
 
-  src = fetchurl {
-    url = "https://github.com/concord-net/FlClash/releases/download/v${finalAttrs.version}/FlClash-${finalAttrs.version}-macos-${arch}.dmg";
-    hash = hashes.${arch};
+  sources = {
+    aarch64-darwin = {
+      filename = "FlClash-${version}-macos-arm64.dmg";
+      hash = "sha256-1695ZBFJO1290HcdSNfrg7smd9o0cBNKglWkZsiJpJg=";
+    };
+    x86_64-darwin = {
+      filename = "FlClash-${version}-macos-amd64.dmg";
+      hash = "sha256-t8915CLFYFraZoSFhRNWlEeWjujEYjpLWghn/SWCcSs=";
+    };
+    x86_64-linux = {
+      filename = "FlClash-${version}-linux-amd64.deb";
+      hash = "sha256-5Kb0Dnf9TYZTyYZ1AS8ikGAuivc73g9uN1DGLedAqZk=";
+    };
+    aarch64-linux = {
+      filename = "FlClash-${version}-linux-arm64.deb";
+      hash = "sha256-NrKq4Yy3UoElGlINbFKLLWFZpwRNG7YVPI5bp6YTBnM=";
+    };
   };
 
-  nativeBuildInputs = [ _7zz ];
-  sourceRoot = ".";
-  dontBuild = true;
+  source =
+    sources.${stdenvNoCC.hostPlatform.system}
+      or (throw "Unsupported system for flclash-bin: ${stdenvNoCC.hostPlatform.system}");
 
-  # Keep the upstream-signed app bundle intact.
-  dontFixup = true;
-
-  installPhase = ''
-    runHook preInstall
-
-    app="$(find . -maxdepth 3 -name 'FlClash.app' -type d | head -n 1)"
-    if [ -z "$app" ]; then
-      echo "FlClash.app not found in unpacked DMG" >&2
-      exit 1
-    fi
-
-    mkdir -p "$out/Applications"
-    cp -PR "$app" "$out/Applications/FlClash.app"
-
-    runHook postInstall
-  '';
+  src = fetchurl {
+    url = "https://github.com/concord-net/FlClash/releases/download/v${version}/${source.filename}";
+    inherit (source) hash;
+  };
 
   meta = {
-    description = "Proxy client based on ClashMeta, repackaged from the official macOS release";
+    description = "Proxy client based on Concord, repackaged from the official release";
     homepage = "https://github.com/concord-net/FlClash";
-    changelog = "https://github.com/concord-net/FlClash/releases/tag/v${finalAttrs.version}";
+    changelog = "https://github.com/concord-net/FlClash/releases/tag/v${version}";
     license = lib.licenses.gpl3Plus;
-    platforms = lib.platforms.darwin;
+    platforms = builtins.attrNames sources;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };
-})
+
+  darwinPkg = stdenvNoCC.mkDerivation {
+    pname = "flclash-bin";
+    inherit version src meta;
+
+    nativeBuildInputs = [ _7zz ];
+    sourceRoot = ".";
+    dontBuild = true;
+
+    # Keep the upstream-signed app bundle intact.
+    dontFixup = true;
+
+    installPhase = ''
+      runHook preInstall
+
+      app="$(find . -maxdepth 3 -name 'FlClash.app' -type d | head -n 1)"
+      if [ -z "$app" ]; then
+        echo "FlClash.app not found in unpacked DMG" >&2
+        exit 1
+      fi
+
+      mkdir -p "$out/Applications"
+      cp -PR "$app" "$out/Applications/FlClash.app"
+
+      runHook postInstall
+    '';
+  };
+
+  # Extract the upstream .deb verbatim without patching ELF binaries.
+  # FlClashHelperService pins FlClashCore's SHA-256 and FlClashCore pins
+  # libconcord_tsnet.so's SHA-256, so patchelf would break runtime verification.
+  linuxUnpacked = stdenvNoCC.mkDerivation {
+    pname = "flclash-bin-unpacked";
+    inherit version src;
+
+    nativeBuildInputs = [ dpkg ];
+    dontUnpack = true;
+    dontBuild = true;
+    dontFixup = true;
+
+    installPhase = ''
+      runHook preInstall
+      mkdir -p "$out"
+      dpkg-deb -x "$src" "$out"
+      runHook postInstall
+    '';
+  };
+
+  linuxFhs = buildFHSEnv {
+    pname = "flclash-bin-fhs";
+    inherit version;
+
+    runScript = writeShellScript "flclash-bin-fhs-run" ''
+      exec "$@"
+    '';
+
+    targetPkgs =
+      pkgs: with pkgs; [
+        # Flutter / GTK3 GUI and native plugin runtime dependencies.
+        adwaita-icon-theme
+        at-spi2-atk
+        at-spi2-core
+        atk
+        cairo
+        dbus
+        fontconfig
+        freetype
+        gdk-pixbuf
+        glib
+        glib-networking
+        gsettings-desktop-schemas
+        gtk3
+        harfbuzz
+        hicolor-icon-theme
+        libepoxy
+        libglvnd
+        libsecret
+        libx11
+        libxcursor
+        libxext
+        libxi
+        libxinerama
+        libxkbcommon
+        libxrandr
+        libxrender
+        mesa
+        pango
+        stdenv.cc.cc.lib
+        wayland
+        xdg-utils
+        # Concord TUN / auto-redirect runtime tools.
+        iproute2
+        iptables
+        nftables
+      ];
+  };
+
+  linuxAppWrapper = writeShellScript "FlClash" ''
+    # Flutter 3.50 keeps the Wayland subsurface's initial buffer scale when the
+    # window changes monitors. Prefer XWayland until flutter/flutter#196476 is fixed.
+    export GDK_BACKEND="''${GDK_BACKEND:-x11,wayland}"
+    exec ${linuxFhs}/bin/flclash-bin-fhs ${linuxUnpacked}/opt/FlClash/FlClash "$@"
+  '';
+
+  linuxHelperWrapper = writeShellScript "FlClashHelperService" ''
+    exec ${linuxFhs}/bin/flclash-bin-fhs ${linuxUnpacked}/opt/FlClash/FlClashHelperService "$@"
+  '';
+
+  linuxPkg = stdenvNoCC.mkDerivation {
+    pname = "flclash-bin";
+    inherit version src;
+
+    dontUnpack = true;
+    dontBuild = true;
+    dontFixup = true;
+
+    installPhase = ''
+      runHook preInstall
+
+      mkdir -p "$out/bin" "$out/share"
+
+      # Both wrappers execute binaries inside the same unpacked /nix/store path
+      # through buildFHSEnv (which preserves /nix and /run mounts), so the GUI's
+      # sibling FlClashHelperService check matches the helper's current_exe().
+      ln -s ${linuxAppWrapper} "$out/bin/FlClash"
+      ln -s ${linuxHelperWrapper} "$out/bin/FlClashHelperService"
+
+      cp -r "${linuxUnpacked}/usr/share/applications" "$out/share/"
+      cp -r "${linuxUnpacked}/usr/share/icons" "$out/share/"
+
+      runHook postInstall
+    '';
+
+    passthru = {
+      unpacked = linuxUnpacked;
+      fhs = linuxFhs;
+    };
+
+    meta = meta // {
+      mainProgram = "FlClash";
+    };
+  };
+in
+if stdenvNoCC.hostPlatform.isDarwin then darwinPkg else linuxPkg
