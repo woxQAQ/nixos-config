@@ -44,20 +44,6 @@ flake-parts.lib.mkFlake { inherit inputs; } {
             stateVersion = "26.05";
           }
         );
-        wsl = import ./wsl.nix (
-          args
-          // {
-            system = "x86_64-linux";
-            stateVersion = "26.05";
-          }
-        );
-        windows-vm1 = import ./windows-vm1.nix (
-          args
-          // {
-            system = "x86_64-linux";
-            stateVersion = "26.05";
-          }
-        );
         selfcloud = import ./selfcloud.nix (
           args
           // {

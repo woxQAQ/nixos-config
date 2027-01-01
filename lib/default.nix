@@ -57,10 +57,4 @@
         home-manager.expr = "${flake}.nixosConfigurations.woxQAQ.options.home-manager.users.type.getSubOptions []";
       };
     };
-  iswsl =
-    config:
-    if builtins.hasAttr "wsl" config then
-      (if builtins.hasAttr "enable" config.wsl then config.wsl.enable else false)
-    else
-      false;
 }

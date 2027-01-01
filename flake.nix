@@ -54,11 +54,6 @@
       inputs.nixpkgs.follows = "nixpkgs-darwin";
     };
 
-    nixos-wsl = {
-      url = "github:nix-community/NixOS-WSL";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     nixpkgs-darwin.url = "github:nixos/nixpkgs/nixpkgs-unstable";
 
     nixpkgs-fast = {

@@ -46,7 +46,7 @@ let
   check =
     name: expected:
     let
-      host = flake.nixosConfigurations.windows-vm1.extendModules {
+      host = flake.nixosConfigurations.woxQAQ.extendModules {
         modules = [
           {
             modules.desktop.environment = lib.mkForce expected.environment;
@@ -55,15 +55,6 @@ let
               lib.mkForce
                 [ ];
           }
-          (lib.mkIf (expected.environment == "niri") {
-            # config.kdl includes ./niri-hardware.kdl, which is host-specific.
-            home-manager.users.woxQAQ.xdg.configFile."niri/niri-hardware.kdl".text = "";
-          })
-          (lib.mkIf (expected.environment == "umbriel") {
-            # config.toml includes umbriel-hardware.toml, which is host-specific.
-            home-manager.users.woxQAQ.xdg.configFile."umbriel/umbriel-hardware.toml".text =
-              "";
-          })
         ];
       };
       home = host.config.home-manager.users.woxQAQ;
@@ -145,18 +136,18 @@ let
     assert home.gtk.enable && home.qt.enable && home.programs.mpv.enable;
     assert
       expected.niri
-      -> lib.hasInfix "/bin/kitty" home.xdg.configFile."niri/session-keys.kdl".text;
+      -> lib.hasInfix "/bin/ghostty" home.xdg.configFile."niri/session-keys.kdl".text;
     assert
       expected.umbriel
       ->
-        lib.hasInfix "/bin/kitty"
+        lib.hasInfix "/bin/ghostty"
           home.xdg.configFile."umbriel/session-keys.toml".text;
     assert
       expected.hyprland
       -> (
-        lib.any (lib.hasInfix "/bin/kitty") home.wayland.windowManager.hyprland.settings.bind
+        lib.any (lib.hasInfix "/bin/ghostty") home.wayland.windowManager.hyprland.settings.bind
         &&
-          lib.hasInfix "/bin/kitty"
+          lib.hasInfix "/bin/ghostty"
             home.programs.anyrun.extraConfigFiles."applications.ron".text
       );
     assert home.programs.firefox.enable && lib.elem "wl-clipboard" packages;
@@ -216,7 +207,7 @@ let
     true;
   hyprlandWithNoctalia =
     let
-      host = flake.nixosConfigurations.windows-vm1.extendModules {
+      host = flake.nixosConfigurations.woxQAQ.extendModules {
         modules = [
           {
             modules.desktop.environment = lib.mkForce "hyprland";
@@ -245,14 +236,12 @@ let
         (builtins.fromTOML (
           builtins.readFile ../home/nixos/desktop/umbriel/conf/keybind.toml
         )).keybinds;
-      host = flake.nixosConfigurations.windows-vm1.extendModules {
+      host = flake.nixosConfigurations.woxQAQ.extendModules {
         modules = [
           {
             modules.desktop.environment = lib.mkForce "umbriel";
             home-manager.users.woxQAQ.programs.noctalia.enable = lib.mkForce false;
             home-manager.users.woxQAQ.modules.public.terminal.emulators = lib.mkForce [ ];
-            home-manager.users.woxQAQ.xdg.configFile."umbriel/umbriel-hardware.toml".text =
-              "";
           }
         ];
       };

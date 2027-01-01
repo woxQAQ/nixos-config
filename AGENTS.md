@@ -58,6 +58,6 @@ Desktop configs live in `home/nixos/desktop/{environment}/`.
 
 **Secret management**: Agenix with secrets in separate `secrets` input (private repo). See `secrets/README.md` for the full credential architecture (agenix host keys, SSH hardening, GPG offline-master/subkey signing, GitHub token separation, and rotation runbooks).
 
-**Library functions**: `mylib.mkHost` (NixOS), `mylib.mkDarwin` (macOS), `mylib.scanPath`, `mylib.mkMutable`, `mylib.iswsl` in `lib/`.
+**Library functions**: `mylib.mkHost` (NixOS), `mylib.mkDarwin` (macOS), `mylib.scanPath`, `mylib.mkMutable` in `lib/`.
 
 **Mutable (app-writable) configs**: For config files the application itself rewrites (e.g. noctalia `settings.json`), link them out-of-store with `mylib.mkMutable dotfilesDir config ./settings.json` (a path literal relative to the calling file) instead of a store path. `dotfilesDir` is a special arg pointing at the repo checkout (default `~/nixos-config`, overridable per host via `dotfilesDir` in `hosts/<hostname>/values.nix`). Pure evaluation cannot see these paths, so `home/public/mutable-config.nix` verifies `dotfilesDir` and all symlinks into it at activation time and fails the switch on breakage.

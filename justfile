@@ -13,7 +13,7 @@ _nix := if _os == "Darwin" { "nix --extra-experimental-features 'nix-command fla
 [private]
 _system := `nix eval --extra-experimental-features 'nix-command flakes' --impure --raw --expr builtins.currentSystem`
 [private]
-_nixos_hosts := "woxQAQ wsl windows-vm1 selfcloud"
+_nixos_hosts := "woxQAQ selfcloud"
 [private]
 _darwin_hosts := "woxMac woxMac-m1"
 
@@ -172,20 +172,6 @@ switch: fmt
     nixos-rebuild switch --sudo \
       --flake ".#$NIXOS_HOST" \
       "${flags[@]}"
-
-# Rebuild and switch the WSL host.
-[group('system')]
-switch-wsl: fmt
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    flags=()
-
-    if [[ "$TRACE" == "1" ]]; then
-      flags+=(--show-trace)
-    fi
-
-    nixos-rebuild switch --sudo --flake ".#wsl" "${flags[@]}"
 
 # Rebuild and switch the selected macOS host.
 [group('darwin')]

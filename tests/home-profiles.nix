@@ -30,11 +30,6 @@ let
       developer = false;
       tuios = false;
     };
-    wsl = defaults;
-    windows-vm1 = defaults // {
-      workstation = true;
-      terminal = [ "kitty" ];
-    };
     woxQAQ = ghostty;
     woxMac = ghostty // {
       fontFamily = "IoskeleyMonoTerm Nerd Font Mono";
@@ -139,7 +134,7 @@ let
       }
     ];
   };
-  workstationDefaults = hosts.wsl.extendModules {
+  workstationDefaults = hosts.selfcloud.extendModules {
     modules = [
       {
         home-manager.users.woxQAQ.imports = [
@@ -199,8 +194,9 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
       cases.selfcloud // { developer = true; }
     );
   workstationDefaults = check "workstationDefaults" workstationDefaults (
-    cases.wsl
+    cases.selfcloud
     // {
+      developer = true;
       workstation = true;
       zed = true;
       terminal = [ "kitty" ];
@@ -427,7 +423,7 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
       hasExtensionActivation = true;
       hasChromiumLoadExtension = false;
     };
-    assert checkArtideck "windows-vm1" hosts.windows-vm1 {
+    assert checkArtideck "cua-vm" hosts.cua-vm {
       hasPackage = false;
       hasPiExt = false;
       hasClaudePlugin = false;
