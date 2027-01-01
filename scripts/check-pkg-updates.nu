@@ -3,6 +3,7 @@
 use lib/pkg-update-display.nu [format-updates format-errors]
 
 const package_root = path self ../pkg
+const pins_script = path self pins-update.nu
 
 # Check all packages, or pass package directory names to limit the selection.
 def main [
@@ -30,12 +31,18 @@ def main [
     }
     let nu_executable = $nu.current-exe
     let rows = ($selected | par-each --threads $jobs {|package|
-        let checker = $root | path join $package 'check-update.nu'
-        if not ($checker | path exists) {
+        let pkg_dir = $root | path join $package
+        let pins_file = $pkg_dir | path join pins.json
+        let checker = $pkg_dir | path join check-update.nu
+        let script_args = if ($checker | path exists) {
+            [$checker]
+        } else if ($pins_file | path exists) {
+            [$pins_script check $pkg_dir]
+        } else {
             return [{package: $package, source: '', current: '', latest: '', status: 'skipped', url: '', error: ''}]
         }
         try {
-            let output = (^$nu_executable --no-config-file $checker | complete)
+            let output = (^$nu_executable --no-config-file ...$script_args | complete)
             if $output.exit_code != 0 {
                 error make {msg: ($output.stderr | str trim)}
             }

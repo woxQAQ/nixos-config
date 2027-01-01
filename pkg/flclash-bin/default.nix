@@ -9,33 +9,15 @@
   writeShellScript,
 }:
 let
-  version = "0.9.7";
-
-  sources = {
-    aarch64-darwin = {
-      filename = "FlClash-${version}-macos-arm64.dmg";
-      hash = "sha256-1695ZBFJO1290HcdSNfrg7smd9o0cBNKglWkZsiJpJg=";
-    };
-    x86_64-darwin = {
-      filename = "FlClash-${version}-macos-amd64.dmg";
-      hash = "sha256-t8915CLFYFraZoSFhRNWlEeWjujEYjpLWghn/SWCcSs=";
-    };
-    x86_64-linux = {
-      filename = "FlClash-${version}-linux-amd64.deb";
-      hash = "sha256-5Kb0Dnf9TYZTyYZ1AS8ikGAuivc73g9uN1DGLedAqZk=";
-    };
-    aarch64-linux = {
-      filename = "FlClash-${version}-linux-arm64.deb";
-      hash = "sha256-NrKq4Yy3UoElGlINbFKLLWFZpwRNG7YVPI5bp6YTBnM=";
-    };
-  };
+  pins = builtins.fromJSON (builtins.readFile ./pins.json);
+  version = pins.version;
 
   source =
-    sources.${stdenvNoCC.hostPlatform.system}
+    pins.sources.${stdenvNoCC.hostPlatform.system}
       or (throw "Unsupported system for flclash-bin: ${stdenvNoCC.hostPlatform.system}");
 
   src = fetchurl {
-    url = "https://github.com/concord-net/FlClash/releases/download/v${version}/${source.filename}";
+    url = builtins.replaceStrings [ "{version}" ] [ version ] source.url;
     inherit (source) hash;
   };
 
@@ -44,7 +26,7 @@ let
     homepage = "https://github.com/concord-net/FlClash";
     changelog = "https://github.com/concord-net/FlClash/releases/tag/v${version}";
     license = lib.licenses.gpl3Plus;
-    platforms = builtins.attrNames sources;
+    platforms = builtins.attrNames pins.sources;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };
 

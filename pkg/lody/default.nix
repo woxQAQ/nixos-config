@@ -58,21 +58,12 @@
 }:
 let
   inherit (stdenvNoCC.hostPlatform) isLinux system;
-  version = "0.127.0";
-  platforms = {
-    x86_64-linux = {
-      artifact = "x86_64.AppImage";
-      hash = "sha256-5F+H52tTqBTej1k8+PXRV9WaneLEpN4aJb0cEcSmZpk=";
-    };
-    aarch64-darwin = {
-      artifact = "arm64.dmg";
-      hash = "sha256-dY8wI31S/CM3cWVjsFYeWvpfp23O3Izj22cSwUMPvfo=";
-    };
-  };
-  platform = platforms.${system} or (throw "Unsupported system: ${system}");
+  pins = builtins.fromJSON (builtins.readFile ./pins.json);
+  version = pins.version;
+  platform = pins.sources.${system} or (throw "Unsupported system: ${system}");
 
   rawSrc = fetchurl {
-    url = "https://github.com/LodyAI/Lody/releases/download/lody-electron-v${version}/Lody-${version}-${platform.artifact}";
+    url = builtins.replaceStrings [ "{version}" ] [ version ] platform.url;
     inherit (platform) hash;
   };
 
@@ -331,7 +322,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     changelog = "https://github.com/LodyAI/Lody/releases/tag/lody-electron-v${finalAttrs.version}";
     license = lib.licenses.asl20;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
-    platforms = builtins.attrNames platforms;
+    platforms = builtins.attrNames pins.sources;
     mainProgram = "lody";
   };
 })

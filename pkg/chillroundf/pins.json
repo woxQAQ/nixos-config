@@ -1,0 +1,13 @@
+{
+  "version": "3.200",
+  "upstream": {
+    "kind": "github-release",
+    "repo": "Warren2060/ChillRound"
+  },
+  "sources": {
+    "default": {
+      "url": "https://github.com/Warren2060/ChillRound/releases/download/v{version}/ChillRoundF_v{version}.zip",
+      "hash": "sha256-egYeOcyPN3zhIvCuaNH+PvQ9eEMTiDYsYeqNaVci0mc="
+    }
+  }
+}

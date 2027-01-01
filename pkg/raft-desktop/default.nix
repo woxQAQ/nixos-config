@@ -57,28 +57,17 @@
 let
   inherit (stdenvNoCC.hostPlatform) isLinux system;
   raftPi = if pi != null then callPackage ./pi.nix { inherit pi; } else null;
-  platforms = {
-    x86_64-linux = {
-      artifact = "amd64.deb";
-      hash = "sha256-2pG5mpuX3aP5euJt85yu07MFUiF26G+nRv5CsqyDGL0=";
-    };
-    aarch64-darwin = {
-      artifact = "arm64.dmg";
-      hash = "sha256-RF8rgYnVE7I0CdcfWvNJezydkPbbbd0xId8Qjq7el/4=";
-    };
-    x86_64-darwin = {
-      artifact = "x64.dmg";
-      hash = "sha256-0Bwopr7OUsAo4lg+Bh2HRxlWNukl2N0GvemDD5BubXw=";
-    };
-  };
-  platform = platforms.${system} or (throw "Unsupported system: ${system}");
+  pins = builtins.fromJSON (builtins.readFile ./pins.json);
+  platform = pins.sources.${system} or (throw "Unsupported system: ${system}");
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "raft-desktop";
-  version = "1.84.0";
+  version = pins.version;
 
   src = fetchurl {
-    url = "https://github.com/botiverse/desktop/releases/download/v${finalAttrs.version}/Raft-Desktop-${finalAttrs.version}-${platform.artifact}";
+    url =
+      builtins.replaceStrings [ "{version}" ] [ finalAttrs.version ]
+        platform.url;
     inherit (platform) hash;
   };
 
@@ -281,7 +270,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     changelog = "https://github.com/botiverse/desktop/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.fsl11Asl20;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
-    platforms = builtins.attrNames platforms;
+    platforms = builtins.attrNames pins.sources;
     mainProgram = "raft-desktop";
   };
 })

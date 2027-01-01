@@ -19,8 +19,43 @@ in
     final: prev:
     let
       inherit (mkGithubMirror final) callPackage;
+      # Zero-argument packages from pkg/; dbeaver-bin is wrapped by its HM
+      # module instead of being exposed here, and sparkle/v2dat are not exported.
+      localPackages = builtins.listToAttrs (
+        map
+          (name: {
+            inherit name;
+            value = callPackage (../pkg + "/${name}") { };
+          })
+          [
+            "agent-skills"
+            "altserver-linux"
+            "artideck"
+            "bb-desktop"
+            "chillroundf"
+            "codiff"
+            "computer-use-linux"
+            "delta-bin"
+            "flclash-bin"
+            "flclash-collector"
+            "inter-noto-sans-sc"
+            "ioskeley-chillround"
+            "jscpd"
+            "lody"
+            "maa-assistant-arknights"
+            "magpie"
+            "maka"
+            "otelcol"
+            "removemacai"
+            "yozai-font"
+            "resource-han-rounded"
+            "winc"
+            "zed-editor-bin"
+          ]
+      );
     in
-    {
+    localPackages
+    // {
       helix =
         inputs.helix.packages.${prev.stdenv.hostPlatform.system}.default.override
           {
@@ -48,51 +83,24 @@ in
         inherit (prev) xrdb;
       };
 
-      # In-tree packages from pkg/, exposed as pkgs.<name>.
-      agent-skills = callPackage ../pkg/agent-skills { };
-      altserver-linux = callPackage ../pkg/altserver-linux { };
-      artideck = callPackage ../pkg/artideck { };
-      bb-desktop = callPackage ../pkg/bb-desktop { };
-      chillroundf = callPackage ../pkg/chillroundf { };
-      codiff = callPackage ../pkg/codiff { };
-      computer-use-linux = callPackage ../pkg/computer-use-linux { };
-      delta-bin = callPackage ../pkg/delta-bin { };
       # Repackage official releases: signed .dmg on macOS, FHS-wrapped .deb on
       # Linux (avoids patching ELF binaries whose SHA-256 chain is verified at runtime).
-      flclash-bin = callPackage ../pkg/flclash-bin { };
       flclash = final.flclash-bin;
-      flclash-collector = callPackage ../pkg/flclash-collector { };
       # Browser sign-in is broken until the Linux protocol branch lands upstream;
       # the same override also fixes the Wayland flags the C wrapper mangled.
       github-desktop = callPackage ../pkg/github-desktop {
         inherit (prev) github-desktop electron;
       };
-      inter-noto-sans-sc = callPackage ../pkg/inter-noto-sans-sc { };
-      ioskeley-chillround = callPackage ../pkg/ioskeley-chillround { };
-      jscpd = callPackage ../pkg/jscpd { };
-      lody = callPackage ../pkg/lody { };
-      # Vendored from nixpkgs: upstream package is unmaintained and stuck at 5.x.
-      maa-assistant-arknights = callPackage ../pkg/maa-assistant-arknights { };
-      # Vendored from nixpkgs: stuck at 0.5.x; link the vendored core instead of
-      # the equally stale nixpkgs one.
+      # Vendored MAA stack: nixpkgs' maa-assistant-arknights is stuck at 5.x and
+      # maa-cli at 0.5.x; link the vendored core instead of nixpkgs' stale one.
       maa-cli = callPackage ../pkg/maa-cli {
-        inherit (final)
-          maa-assistant-arknights
-          ;
+        inherit (final) maa-assistant-arknights;
       };
-      magpie = callPackage ../pkg/magpie { };
-      maka = callPackage ../pkg/maka { };
       obelisk-cli = callPackage ../pkg/obelisk-cli {
         obelisk-cli = inputs.obelisk.packages.${prev.stdenv.hostPlatform.system}.cli;
       };
-      otelcol = callPackage ../pkg/otelcol { };
       raft-desktop = callPackage ../pkg/raft-desktop {
         pi = inputs.llm-agents.packages.${prev.stdenv.hostPlatform.system}.pi or null;
       };
-      removemacai = callPackage ../pkg/removemacai { };
-      yozai-font = callPackage ../pkg/yozai-font { };
-      resource-han-rounded = callPackage ../pkg/resource-han-rounded { };
-      winc = callPackage ../pkg/winc { };
-      zed-editor-bin = callPackage ../pkg/zed-editor-bin { };
     };
 }

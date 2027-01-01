@@ -4,13 +4,18 @@
   fetchurl,
   unzip,
 }:
+let
+  pins = builtins.fromJSON (builtins.readFile ./pins.json);
+in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "removemacai";
-  version = "1.5.2";
+  version = pins.version;
 
   src = fetchurl {
-    url = "https://github.com/omlahore/RemoveMacAI/releases/download/v${finalAttrs.version}/RemoveMacAI.zip";
-    hash = "sha256-iYl8C6X+c/utuR+wY+AGe2+d+bm524++dLUOcABZlS0=";
+    url =
+      builtins.replaceStrings [ "{version}" ] [ finalAttrs.version ]
+        pins.sources.default.url;
+    hash = pins.sources.default.hash;
   };
 
   nativeBuildInputs = [ unzip ];

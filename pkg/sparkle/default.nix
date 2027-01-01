@@ -22,29 +22,22 @@
   udev,
   xorg,
 }:
-
+let
+  pins = builtins.fromJSON (builtins.readFile ./pins.json);
+  platform =
+    pins.sources.${stdenv.hostPlatform.system}
+      or (throw "Unsupported system: ${stdenv.hostPlatform.system}");
+in
 stdenv.mkDerivation (finalAttrs: {
   pname = "sparkle";
-  version = "1.26.11";
+  version = pins.version;
 
-  src =
-    let
-      selectSystem =
-        attrs:
-        attrs.${stdenv.hostPlatform.system}
-          or (throw "Unsupported system: ${stdenv.hostPlatform.system}");
-      arch = selectSystem {
-        x86_64-linux = "amd64";
-        aarch64-linux = "arm64";
-      };
-    in
-    fetchurl {
-      url = "https://github.com/xishang0128/sparkle/releases/download/${finalAttrs.version}/sparkle-linux-${finalAttrs.version}-${arch}.deb";
-      hash = selectSystem {
-        x86_64-linux = "sha256-8/p55AoUPtyqWbXhIDbqNwKnUZ9TDDHaUZ3PlJaL4TI=";
-        aarch64-linux = "sha256-BJROSIKa1ZuxDrGjOaKnicP87Y0a/MxAe6x9uhEHAzI=";
-      };
-    };
+  src = fetchurl {
+    url =
+      builtins.replaceStrings [ "{version}" ] [ finalAttrs.version ]
+        platform.url;
+    inherit (platform) hash;
+  };
 
   nativeBuildInputs = [
     autoPatchelfHook

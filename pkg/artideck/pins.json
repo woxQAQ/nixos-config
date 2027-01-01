@@ -1,0 +1,42 @@
+{
+  "version": "2.3.29",
+  "upstream": {
+    "kind": "github-release",
+    "repo": "Innei/artideck"
+  },
+  "sources": {
+    "daemon-linux-x64": {
+      "url": "https://github.com/Innei/artideck/releases/download/v{version}/adeck-daemon-linux-x64",
+      "hash": "sha256-Mdalk8fNYiRLNb7V3f44C3w1KcSW+oyJFpH286LYepg="
+    },
+    "hook-linux-x64": {
+      "url": "https://github.com/Innei/artideck/releases/download/v{version}/adeck-hook-linux-x64",
+      "hash": "sha256-gBTNpY/ZixjhfTIluMxCdXgoYD74JCw1SehVyXMDEqc="
+    },
+    "daemon-linux-arm64": {
+      "url": "https://github.com/Innei/artideck/releases/download/v{version}/adeck-daemon-linux-arm64",
+      "hash": "sha256-fOlWes+tXROYeY53IchLeYshfJDXklO+uDm7Vooh1Xc="
+    },
+    "hook-linux-arm64": {
+      "url": "https://github.com/Innei/artideck/releases/download/v{version}/adeck-hook-linux-arm64",
+      "hash": "sha256-9uTT9dnZKQwQuDeUm6A91ENeXg+FI08LEIcL/M6994s="
+    },
+    "daemon-darwin-arm64": {
+      "url": "https://github.com/Innei/artideck/releases/download/v{version}/adeck-daemon-darwin-arm64",
+      "hash": "sha256-SLzvIWqlmOFMJNYfT22uSfmdIZc7LnmDugGSqgk2DuM="
+    },
+    "hook-darwin-arm64": {
+      "url": "https://github.com/Innei/artideck/releases/download/v{version}/adeck-hook-darwin-arm64",
+      "hash": "sha256-H00suWSVS8m0BjgJIw2f9VOlk6aV+d1QamJcovIFPbU="
+    },
+    "npm": {
+      "url": "https://registry.npmjs.org/artideck/-/artideck-{version}.tgz",
+      "hash": "sha256-FlbufLLQDYiVAm8fcqQ8oWNyYlvMJCGtq6UzJD38Q1Y="
+    },
+    "plugin": {
+      "url": "https://github.com/Innei/artideck/archive/refs/tags/v{version}.tar.gz",
+      "hash": "sha256-lBHCh6xVmzhdfQSVYfKsu0bTrhVqBfjwc5p+DOfqxRQ=",
+      "unpack": true
+    }
+  }
+}

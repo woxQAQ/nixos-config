@@ -1,0 +1,17 @@
+{
+  "version": "1.26.11",
+  "upstream": {
+    "kind": "github-release",
+    "repo": "xishang0128/sparkle"
+  },
+  "sources": {
+    "x86_64-linux": {
+      "url": "https://github.com/xishang0128/sparkle/releases/download/{version}/sparkle-linux-{version}-amd64.deb",
+      "hash": "sha256-8/p55AoUPtyqWbXhIDbqNwKnUZ9TDDHaUZ3PlJaL4TI="
+    },
+    "aarch64-linux": {
+      "url": "https://github.com/xishang0128/sparkle/releases/download/{version}/sparkle-linux-{version}-arm64.deb",
+      "hash": "sha256-BJROSIKa1ZuxDrGjOaKnicP87Y0a/MxAe6x9uhEHAzI="
+    }
+  }
+}

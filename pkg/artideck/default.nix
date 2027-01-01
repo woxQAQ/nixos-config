@@ -10,47 +10,39 @@
 }:
 let
   inherit (stdenvNoCC.hostPlatform) system;
-  version = "2.3.29";
+  pins = builtins.fromJSON (builtins.readFile ./pins.json);
+  version = pins.version;
+  expand = builtins.replaceStrings [ "{version}" ] [ version ];
 
-  platforms = {
-    x86_64-linux = {
-      target = "linux-x64";
-      daemonHash = "sha256-Mdalk8fNYiRLNb7V3f44C3w1KcSW+oyJFpH286LYepg=";
-      hookHash = "sha256-gBTNpY/ZixjhfTIluMxCdXgoYD74JCw1SehVyXMDEqc=";
-    };
-    aarch64-linux = {
-      target = "linux-arm64";
-      daemonHash = "sha256-fOlWes+tXROYeY53IchLeYshfJDXklO+uDm7Vooh1Xc=";
-      hookHash = "sha256-9uTT9dnZKQwQuDeUm6A91ENeXg+FI08LEIcL/M6994s=";
-    };
-    aarch64-darwin = {
-      target = "darwin-arm64";
-      daemonHash = "sha256-SLzvIWqlmOFMJNYfT22uSfmdIZc7LnmDugGSqgk2DuM=";
-      hookHash = "sha256-H00suWSVS8m0BjgJIw2f9VOlk6aV+d1QamJcovIFPbU=";
-    };
+  targets = {
+    x86_64-linux = "linux-x64";
+    aarch64-linux = "linux-arm64";
+    aarch64-darwin = "darwin-arm64";
   };
-  platform = platforms.${system} or (throw "Unsupported system: ${system}");
+  target = targets.${system} or (throw "Unsupported system: ${system}");
+  daemonPin = pins.sources.${"daemon-${target}"};
+  hookPin = pins.sources.${"hook-${target}"};
 
   npmSrc = fetchurl {
-    url = "https://registry.npmjs.org/artideck/-/artideck-${version}.tgz";
-    hash = "sha256-FlbufLLQDYiVAm8fcqQ8oWNyYlvMJCGtq6UzJD38Q1Y=";
+    url = expand pins.sources.npm.url;
+    hash = pins.sources.npm.hash;
   };
 
   pluginSrc = fetchFromGitHub {
     owner = "Innei";
     repo = "artideck";
     rev = "v${version}";
-    hash = "sha256-lBHCh6xVmzhdfQSVYfKsu0bTrhVqBfjwc5p+DOfqxRQ=";
+    hash = pins.sources.plugin.hash;
   };
 
   daemonBin = fetchurl {
-    url = "https://github.com/Innei/artideck/releases/download/v${version}/adeck-daemon-${platform.target}";
-    hash = platform.daemonHash;
+    url = expand daemonPin.url;
+    inherit (daemonPin) hash;
   };
 
   hookBin = fetchurl {
-    url = "https://github.com/Innei/artideck/releases/download/v${version}/adeck-hook-${platform.target}";
-    hash = platform.hookHash;
+    url = expand hookPin.url;
+    inherit (hookPin) hash;
   };
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
@@ -289,7 +281,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       lib.licenses.unfree
     ];
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
-    platforms = builtins.attrNames platforms;
+    platforms = builtins.attrNames targets;
     mainProgram = "adeck";
   };
 })

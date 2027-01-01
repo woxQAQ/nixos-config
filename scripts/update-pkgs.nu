@@ -4,6 +4,7 @@ use lib/pkg-update-display.nu [format-updates format-errors]
 
 const repo_root = path self ..
 const check_script = path self check-pkg-updates.nu
+const pins_script = path self pins-update.nu
 
 # Validate prepared Nix text before replacing the original file.
 def validate-nix [text: string] {
@@ -38,10 +39,25 @@ def apply-plan [plan: record, directory: path] {
         } else {
             $target == ($root | path join default.nix)
         }
+        let allowed = if ($file.format? | default '') == 'json' {
+            $target == ($root | path join pins.json)
+        } else {
+            $allowed
+        }
         if not $allowed {
             error make {msg: $"Updater returned an unexpected target path: ($file.path)"}
         }
-        validate-nix $file.updated
+        if ($file.format? | default '') == 'json' {
+            try {
+                $file.updated | from json
+            } catch {|err|
+                error make {
+                    msg: $"Updater returned invalid JSON for ($file.path): ($err.msg)"
+                }
+            }
+        } else {
+            validate-nix $file.updated
+        }
         if (open --raw $file.path) != $file.original {
             error make {msg: $"File changed while preparing update: ($file.path)"}
         }
@@ -107,19 +123,25 @@ def main [
     mut failures = []
     for group in ($selected | group-by package | transpose package updates) {
         let directory = $repo_root | path join pkg $group.package
+        let pins_file = $directory | path join pins.json
         let updater = $directory | path join update.nu
-        if not ($updater | path exists) {
+        let updater_args = if ($pins_file | path exists) {
+            [$pins_script plan $directory]
+        } else if ($updater | path exists) {
+            [$updater]
+        } else { null }
+        if $updater_args == null {
             $failures = (
                 $failures
-                | append {package: $group.package, error: 'missing update.nu'}
+                | append {package: $group.package, error: 'missing update.nu or pins.json'}
             )
-            print --stderr $"Failed to update ($group.package): missing update.nu."
+            print --stderr $"Failed to update ($group.package): missing update.nu or pins.json."
             continue
         }
         print --stderr $"Updating ($group.package)…"
         let outcome = try {
             let prepared = (
-                ^$nu_executable --no-config-file $updater ($group.updates | to json --raw)
+                ^$nu_executable --no-config-file ...$updater_args ($group.updates | to json --raw)
                 | complete
             )
             if $prepared.exit_code != 0 {

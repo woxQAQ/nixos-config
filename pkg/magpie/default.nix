@@ -20,36 +20,27 @@
   xdg-utils,
 }:
 let
-  platform =
-    {
-      x86_64-linux = {
-        arch = "amd64";
-        hash = "sha256-mYcFwFbpRoIdGoAaM3+I6FNFijjYDdg/RM2ZRUpadug=";
-      };
-      aarch64-linux = {
-        arch = "arm64";
-        hash = "sha256-cHQDNOmvgNX5IWeNt2Ctlb1M/xi//jjOqEE/TG116Oo=";
-      };
-    }
-    .${stdenvNoCC.hostPlatform.system};
+  pins = builtins.fromJSON (builtins.readFile ./pins.json);
+  expand = builtins.replaceStrings [ "{version}" ] [ pins.version ];
+  platform = pins.sources.${stdenvNoCC.hostPlatform.system};
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "magpie";
-  version = "0.1.7882";
+  version = pins.version;
 
   src = fetchurl {
-    url = "https://github.com/yetone/magpie/releases/download/v${finalAttrs.version}/magpie-linux-${platform.arch}";
+    url = expand platform.url;
     inherit (platform) hash;
   };
 
   icon = fetchurl {
-    url = "https://raw.githubusercontent.com/yetone/magpie/v${finalAttrs.version}/build/icon/magpie.svg";
-    hash = "sha256-fT50MnUFiN0JxQqsNMF2NWQExwhiJmb8WYPxFR4mv/U=";
+    url = expand pins.sources.icon.url;
+    hash = pins.sources.icon.hash;
   };
 
   licenseFile = fetchurl {
-    url = "https://raw.githubusercontent.com/yetone/magpie/v${finalAttrs.version}/LICENSE";
-    hash = "sha256-edLIREcV1LxFPsT4oKryBRpMHuWsCPW9LlhIrvh8dXI=";
+    url = expand pins.sources.license.url;
+    hash = pins.sources.license.hash;
   };
 
   nativeBuildInputs = [

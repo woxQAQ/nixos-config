@@ -1,10 +1,10 @@
 #!/usr/bin/env nu
-use ../../scripts/lib/pkg-updates.nu [github nix-string result]
+use ../../scripts/lib/pkg-updates.nu [github result]
 
-const package_file = path self default.nix
+const pins_file = path self pins.json
 
 def main [] {
-    let current = (nix-string $package_file version)
+    let current = (open $pins_file).version
     [
         (result 'Warren2060/ChillRound (ChillRoundF)' $current {
         mut candidates = []

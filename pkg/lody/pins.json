@@ -1,0 +1,17 @@
+{
+  "version": "0.127.0",
+  "upstream": {
+    "kind": "github-release",
+    "repo": "LodyAI/Lody"
+  },
+  "sources": {
+    "x86_64-linux": {
+      "url": "https://github.com/LodyAI/Lody/releases/download/lody-electron-v{version}/Lody-{version}-x86_64.AppImage",
+      "hash": "sha256-5F+H52tTqBTej1k8+PXRV9WaneLEpN4aJb0cEcSmZpk="
+    },
+    "aarch64-darwin": {
+      "url": "https://github.com/LodyAI/Lody/releases/download/lody-electron-v{version}/Lody-{version}-arm64.dmg",
+      "hash": "sha256-dY8wI31S/CM3cWVjsFYeWvpfp23O3Izj22cSwUMPvfo="
+    }
+  }
+}

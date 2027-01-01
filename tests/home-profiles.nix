@@ -336,6 +336,26 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
         host: builtins.head (builtins.attrValues host.config.home-manager.users);
       pkgNamesOf =
         home: map (package: package.pname or package.name) home.home.packages;
+      skillDirs = [
+        ".pi/agent/skills"
+        ".codex/skills"
+        ".gemini/config/skills"
+        ".grok/skills"
+        ".claude/skills"
+        ".agents/skills"
+      ];
+      upstreamSkillNames = [
+        "adeck"
+        "artifacts"
+        "brainstorming"
+        "design-system"
+        "executing-specs"
+        "interface-craft"
+        "product-structure"
+        "route"
+        "using-git-worktrees"
+        "verifying"
+      ];
       checkArtideck =
         name: host: expected:
         let
@@ -346,15 +366,12 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
           actual = {
             hasPackage = lib.elem "artideck" pkgs;
             hasPiExt = files ? ".pi/agent/extensions/artideck";
-            hasPiArtifacts = files ? ".pi/agent/skills/artifacts";
-            hasPiRoute = files ? ".pi/agent/skills/route";
-            hasClaudeLite = files ? ".claude/skills/adeck-lite";
-            hasClaudeFull = files ? ".claude/skills/adeck";
-            hasClaudeFlatArtifacts = files ? ".claude/skills/artifacts";
+            hasClaudePlugin = files ? ".claude/skills/adeck-lite";
             hasAgyPlugin = files ? ".gemini/config/plugins/adeck";
-            hasAgyFlatArtifacts = files ? ".gemini/config/skills/artifacts";
-            hasGrokArtifacts = files ? ".grok/skills/artifacts";
-            hasSharedArtifacts = files ? ".agents/skills/artifacts";
+            hasArtideckSkill = lib.all (dir: files ? "${dir}/artideck") skillDirs;
+            hasUpstreamSkills = lib.any (
+              dir: lib.any (skill: files ? "${dir}/${skill}") upstreamSkillNames
+            ) skillDirs;
             hasExtensionActivation = home.home.activation ? installArtideckExtension;
             hasChromiumLoadExtension = lib.elem extArg home.programs.chromium.commandLineArgs;
           };
@@ -362,13 +379,6 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
         assert lib.assertMsg (actual == expected)
           "artideck.${name}: expected ${builtins.toJSON expected}, got ${builtins.toJSON actual}";
         true;
-      woxFull = hosts.woxQAQ.extendModules {
-        modules = [
-          {
-            home-manager.users.woxQAQ.modules.agents.artideck.mode = "full";
-          }
-        ];
-      };
       woxDisabled = hosts.woxQAQ.extendModules {
         modules = [
           {
@@ -380,105 +390,60 @@ lib.mapAttrs (name: expected: check name hosts.${name} expected) cases
     assert checkArtideck "selfcloud" hosts.selfcloud {
       hasPackage = true;
       hasPiExt = true;
-      hasPiArtifacts = true;
-      hasPiRoute = false;
-      hasClaudeLite = false;
-      hasClaudeFull = false;
-      hasClaudeFlatArtifacts = false;
+      hasClaudePlugin = false;
       hasAgyPlugin = false;
-      hasAgyFlatArtifacts = false;
-      hasGrokArtifacts = false;
-      hasSharedArtifacts = false;
+      hasArtideckSkill = true;
+      hasUpstreamSkills = false;
       hasExtensionActivation = false;
       hasChromiumLoadExtension = false;
     };
     assert checkArtideck "woxQAQ" hosts.woxQAQ {
       hasPackage = true;
       hasPiExt = true;
-      hasPiArtifacts = true;
-      hasPiRoute = false;
-      hasClaudeLite = true;
-      hasClaudeFull = false;
-      hasClaudeFlatArtifacts = false;
+      hasClaudePlugin = true;
       hasAgyPlugin = true;
-      hasAgyFlatArtifacts = false;
-      hasGrokArtifacts = true;
-      hasSharedArtifacts = true;
+      hasArtideckSkill = true;
+      hasUpstreamSkills = false;
       hasExtensionActivation = true;
       hasChromiumLoadExtension = true;
     };
     assert checkArtideck "woxMac" hosts.woxMac {
       hasPackage = true;
       hasPiExt = true;
-      hasPiArtifacts = true;
-      hasPiRoute = false;
-      hasClaudeLite = true;
-      hasClaudeFull = false;
-      hasClaudeFlatArtifacts = false;
+      hasClaudePlugin = true;
       hasAgyPlugin = true;
-      hasAgyFlatArtifacts = false;
-      hasGrokArtifacts = true;
-      hasSharedArtifacts = true;
+      hasArtideckSkill = true;
+      hasUpstreamSkills = false;
       hasExtensionActivation = true;
       hasChromiumLoadExtension = false;
     };
     assert checkArtideck "woxMac-m1" hosts.woxMac-m1 {
       hasPackage = true;
       hasPiExt = true;
-      hasPiArtifacts = true;
-      hasPiRoute = false;
-      hasClaudeLite = true;
-      hasClaudeFull = false;
-      hasClaudeFlatArtifacts = false;
+      hasClaudePlugin = true;
       hasAgyPlugin = true;
-      hasAgyFlatArtifacts = false;
-      hasGrokArtifacts = true;
-      hasSharedArtifacts = true;
+      hasArtideckSkill = true;
+      hasUpstreamSkills = false;
       hasExtensionActivation = true;
       hasChromiumLoadExtension = false;
     };
     assert checkArtideck "windows-vm1" hosts.windows-vm1 {
       hasPackage = false;
       hasPiExt = false;
-      hasPiArtifacts = false;
-      hasPiRoute = false;
-      hasClaudeLite = false;
-      hasClaudeFull = false;
-      hasClaudeFlatArtifacts = false;
+      hasClaudePlugin = false;
       hasAgyPlugin = false;
-      hasAgyFlatArtifacts = false;
-      hasGrokArtifacts = false;
-      hasSharedArtifacts = false;
+      hasArtideckSkill = false;
+      hasUpstreamSkills = false;
       hasExtensionActivation = false;
       hasChromiumLoadExtension = false;
-    };
-    assert checkArtideck "woxQAQ-full" woxFull {
-      hasPackage = true;
-      hasPiExt = true;
-      hasPiArtifacts = true;
-      hasPiRoute = true;
-      hasClaudeLite = false;
-      hasClaudeFull = true;
-      hasClaudeFlatArtifacts = false;
-      hasAgyPlugin = true;
-      hasAgyFlatArtifacts = false;
-      hasGrokArtifacts = true;
-      hasSharedArtifacts = true;
-      hasExtensionActivation = true;
-      hasChromiumLoadExtension = true;
     };
     assert checkArtideck "woxQAQ-disabled" woxDisabled {
       hasPackage = false;
       hasPiExt = false;
-      hasPiArtifacts = false;
-      hasPiRoute = false;
-      hasClaudeLite = false;
-      hasClaudeFull = false;
-      hasClaudeFlatArtifacts = false;
+      hasClaudePlugin = false;
       hasAgyPlugin = false;
-      hasAgyFlatArtifacts = false;
-      hasGrokArtifacts = false;
-      hasSharedArtifacts = false;
+      hasArtideckSkill = false;
+      hasUpstreamSkills = false;
       hasExtensionActivation = false;
       hasChromiumLoadExtension = false;
     };

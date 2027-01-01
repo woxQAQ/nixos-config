@@ -8,12 +8,13 @@
 # YozFont, covering GB 2312. Releases ship plain TTFs, so we fetch each
 # weight individually plus the OFL text required for redistribution.
 let
-  version = "0.868";
+  pins = builtins.fromJSON (builtins.readFile ./pins.json);
+  version = pins.version;
   mkWeight =
-    name: hash:
+    pin:
     fetchurl {
-      url = "https://github.com/lxgw/yozai-font/releases/download/v${version}/Yozai-${name}.ttf";
-      inherit hash;
+      url = builtins.replaceStrings [ "{version}" ] [ version ] pin.url;
+      inherit (pin) hash;
     };
 in
 stdenvNoCC.mkDerivation {
@@ -21,13 +22,15 @@ stdenvNoCC.mkDerivation {
   inherit version;
 
   srcs = [
-    (mkWeight "Light" "sha256-DvyEMwiBDATsOU2K8n0Ica2jqcxIYKImq96Iobxns70=")
-    (mkWeight "Medium" "sha256-BfUPJStFGX0NYUikq8PjfHzUz98DyVW1fCXVPZJPg18=")
-    (mkWeight "Regular" "sha256-JQcZmKD+anL1TCNecUmG0lljPl/2cLGiteJkOH8zFqw=")
+    (mkWeight pins.sources.light)
+    (mkWeight pins.sources.medium)
+    (mkWeight pins.sources.regular)
     (fetchurl {
       name = "yozai-font-OFL.txt";
-      url = "https://raw.githubusercontent.com/lxgw/yozai-font/v${version}/OFL.txt";
-      hash = "sha256-hrOgtRYoSFAyQdgOqaMJpkWWkLp9xUeUB1impomlOwI=";
+      url =
+        builtins.replaceStrings [ "{version}" ] [ version ]
+          pins.sources.license.url;
+      hash = pins.sources.license.hash;
     })
   ];
 

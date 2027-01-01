@@ -4,6 +4,7 @@
     ./developer.nix
     ../dev/dbeaver.nix
     ../media.nix
+    ../raft-desktop.nix
   ];
 
   modules.public = {

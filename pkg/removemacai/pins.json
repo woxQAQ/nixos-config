@@ -1,0 +1,13 @@
+{
+  "version": "1.5.2",
+  "upstream": {
+    "kind": "github-release",
+    "repo": "omlahore/RemoveMacAI"
+  },
+  "sources": {
+    "default": {
+      "url": "https://github.com/omlahore/RemoveMacAI/releases/download/v{version}/RemoveMacAI.zip",
+      "hash": "sha256-iYl8C6X+c/utuR+wY+AGe2+d+bm524++dLUOcABZlS0="
+    }
+  }
+}

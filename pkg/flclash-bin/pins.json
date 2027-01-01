@@ -1,0 +1,25 @@
+{
+  "version": "0.9.7",
+  "upstream": {
+    "kind": "github-release",
+    "repo": "concord-net/FlClash"
+  },
+  "sources": {
+    "aarch64-darwin": {
+      "url": "https://github.com/concord-net/FlClash/releases/download/v{version}/FlClash-{version}-macos-arm64.dmg",
+      "hash": "sha256-1695ZBFJO1290HcdSNfrg7smd9o0cBNKglWkZsiJpJg="
+    },
+    "x86_64-darwin": {
+      "url": "https://github.com/concord-net/FlClash/releases/download/v{version}/FlClash-{version}-macos-amd64.dmg",
+      "hash": "sha256-t8915CLFYFraZoSFhRNWlEeWjujEYjpLWghn/SWCcSs="
+    },
+    "x86_64-linux": {
+      "url": "https://github.com/concord-net/FlClash/releases/download/v{version}/FlClash-{version}-linux-amd64.deb",
+      "hash": "sha256-5Kb0Dnf9TYZTyYZ1AS8ikGAuivc73g9uN1DGLedAqZk="
+    },
+    "aarch64-linux": {
+      "url": "https://github.com/concord-net/FlClash/releases/download/v{version}/FlClash-{version}-linux-arm64.deb",
+      "hash": "sha256-NrKq4Yy3UoElGlINbFKLLWFZpwRNG7YVPI5bp6YTBnM="
+    }
+  }
+}

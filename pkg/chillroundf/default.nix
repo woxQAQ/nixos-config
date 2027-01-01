@@ -4,14 +4,18 @@
   fetchurl,
   unzip,
 }:
-
+let
+  pins = builtins.fromJSON (builtins.readFile ./pins.json);
+in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "chillroundf";
-  version = "3.200";
+  version = pins.version;
 
   src = fetchurl {
-    url = "https://github.com/Warren2060/ChillRound/releases/download/v${finalAttrs.version}/ChillRoundF_v${finalAttrs.version}.zip";
-    hash = "sha256-egYeOcyPN3zhIvCuaNH+PvQ9eEMTiDYsYeqNaVci0mc=";
+    url =
+      builtins.replaceStrings [ "{version}" ] [ finalAttrs.version ]
+        pins.sources.default.url;
+    hash = pins.sources.default.hash;
   };
 
   sourceRoot = "ChillRoundF_v${finalAttrs.version}";

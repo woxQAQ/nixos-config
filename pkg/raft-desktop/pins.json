@@ -1,0 +1,21 @@
+{
+  "version": "1.84.0",
+  "upstream": {
+    "kind": "github-release",
+    "repo": "botiverse/desktop"
+  },
+  "sources": {
+    "x86_64-linux": {
+      "url": "https://github.com/botiverse/desktop/releases/download/v{version}/Raft-Desktop-{version}-amd64.deb",
+      "hash": "sha256-2pG5mpuX3aP5euJt85yu07MFUiF26G+nRv5CsqyDGL0="
+    },
+    "aarch64-darwin": {
+      "url": "https://github.com/botiverse/desktop/releases/download/v{version}/Raft-Desktop-{version}-arm64.dmg",
+      "hash": "sha256-RF8rgYnVE7I0CdcfWvNJezydkPbbbd0xId8Qjq7el/4="
+    },
+    "x86_64-darwin": {
+      "url": "https://github.com/botiverse/desktop/releases/download/v{version}/Raft-Desktop-{version}-x64.dmg",
+      "hash": "sha256-0Bwopr7OUsAo4lg+Bh2HRxlWNukl2N0GvemDD5BubXw="
+    }
+  }
+}

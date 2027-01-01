@@ -22,32 +22,17 @@
 }:
 let
   inherit (stdenvNoCC.hostPlatform) isLinux system;
-  platforms = {
-    x86_64-linux = {
-      artifact = "linux-x64.deb";
-      hash = "sha256-tKpVkBZYhQlzEa31PHWWFpDLCXgRJcL1y4gQcVDGxZk=";
-    };
-    aarch64-linux = {
-      artifact = "linux-arm64.deb";
-      hash = "sha256-rsQPLivZHdkgDAyuPCucVu/UC/nJepi0vMD+9w9/Esw=";
-    };
-    aarch64-darwin = {
-      artifact = "macos-arm64.dmg";
-      hash = "sha256-7rFXMCjlthTM1/avDNpvKPKwKc9iqhpGXz659eXGMYA=";
-    };
-    x86_64-darwin = {
-      artifact = "macos-x64.dmg";
-      hash = "sha256-oQiTDrHAEvgfum0xg/xziNlmz9EvkU68wN/zMYaeEKI=";
-    };
-  };
-  platform = platforms.${system} or (throw "Unsupported system: ${system}");
+  pins = builtins.fromJSON (builtins.readFile ./pins.json);
+  platform = pins.sources.${system} or (throw "Unsupported system: ${system}");
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "winc";
-  version = "0.4.408";
+  version = pins.version;
 
   src = fetchurl {
-    url = "https://github.com/DEEIX-AI/Winc/releases/download/v${finalAttrs.version}/Winc-${finalAttrs.version}-${platform.artifact}";
+    url =
+      builtins.replaceStrings [ "{version}" ] [ finalAttrs.version ]
+        platform.url;
     inherit (platform) hash;
   };
 
@@ -195,7 +180,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     changelog = "https://github.com/DEEIX-AI/Winc/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.gpl3Plus;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
-    platforms = builtins.attrNames platforms;
+    platforms = builtins.attrNames pins.sources;
     mainProgram = "winc";
   };
 })

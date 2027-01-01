@@ -1,0 +1,25 @@
+{
+  "version": "5.4.3",
+  "upstream": {
+    "kind": "github-release",
+    "repo": "kucherenko/jscpd"
+  },
+  "sources": {
+    "x86_64-linux": {
+      "url": "https://github.com/kucherenko/jscpd/releases/download/v{version}/jscpd-linux-x64-musl.tar.gz",
+      "hash": "sha256-KRRS1gBeP6F7UxVSv3b4f/hbxK4xUz4MF6eZf4QHmGg="
+    },
+    "aarch64-linux": {
+      "url": "https://github.com/kucherenko/jscpd/releases/download/v{version}/jscpd-linux-arm64-musl.tar.gz",
+      "hash": "sha256-82OHU0iBf46ZnKCQJmsSZbopMi1rXR9igKoNE2qxyp4="
+    },
+    "aarch64-darwin": {
+      "url": "https://github.com/kucherenko/jscpd/releases/download/v{version}/jscpd-darwin-arm64.tar.gz",
+      "hash": "sha256-4RnExTiBGK00inmcR4WJ960PpwfAt8gZ1v68lPb5hSI="
+    },
+    "x86_64-darwin": {
+      "url": "https://github.com/kucherenko/jscpd/releases/download/v{version}/jscpd-darwin-x64.tar.gz",
+      "hash": "sha256-fluBoLMPHSYb+c2NjnK+Q/DOVaVKk3TxEREjuyk2I2I="
+    }
+  }
+}

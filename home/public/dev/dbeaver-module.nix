@@ -45,7 +45,7 @@ in
       apply =
         package:
         if cfg.enable && package != null then
-          pkgs.callPackage ./. {
+          pkgs.callPackage (../../../pkg/dbeaver-bin) {
             dbeaver-bin = package;
             inherit (cfg)
               drivers

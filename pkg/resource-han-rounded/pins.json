@@ -1,0 +1,17 @@
+{
+  "version": "0.990",
+  "upstream": {
+    "kind": "github-release",
+    "repo": "CyanoHao/Resource-Han-Rounded"
+  },
+  "sources": {
+    "src": {
+      "url": "https://github.com/CyanoHao/Resource-Han-Rounded/releases/download/v{version}/RHR-CN-{version}.7z",
+      "hash": "sha256-5wBfe0p6C4NS0yxKE1j/R1ZOtzvn/bLbANn3knVencc="
+    },
+    "license": {
+      "url": "https://raw.githubusercontent.com/CyanoHao/Resource-Han-Rounded/v{version}/LICENSE.txt",
+      "hash": "sha256-er5fSQeAzS/VpnUCuZPiRO+H1jH7e5gkTpgZ/1kNpK8="
+    }
+  }
+}

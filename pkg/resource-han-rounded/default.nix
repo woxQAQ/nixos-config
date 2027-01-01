@@ -4,7 +4,10 @@
   fetchurl,
   p7zip,
 }:
-
+let
+  pins = builtins.fromJSON (builtins.readFile ./pins.json);
+  expand = builtins.replaceStrings [ "{version}" ] [ pins.version ];
+in
 # Resource Han Rounded (思源圆体): rounded derivative of Source Han Sans.
 # v0.990 is the last static-instance release; v1.910 is a CFF2 variable-font
 # pre-release, so we package the CN subset of v0.990 for maximum app
@@ -13,17 +16,17 @@
 # alongside redistributed copies.
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "resource-han-rounded";
-  version = "0.990";
+  version = pins.version;
 
   src = fetchurl {
-    url = "https://github.com/CyanoHao/Resource-Han-Rounded/releases/download/v${finalAttrs.version}/RHR-CN-${finalAttrs.version}.7z";
-    hash = "sha256-5wBfe0p6C4NS0yxKE1j/R1ZOtzvn/bLbANn3knVencc=";
+    url = expand pins.sources.src.url;
+    hash = pins.sources.src.hash;
   };
 
   licenseText = fetchurl {
     name = "resource-han-rounded-LICENSE.txt";
-    url = "https://raw.githubusercontent.com/CyanoHao/Resource-Han-Rounded/v${finalAttrs.version}/LICENSE.txt";
-    hash = "sha256-er5fSQeAzS/VpnUCuZPiRO+H1jH7e5gkTpgZ/1kNpK8=";
+    url = expand pins.sources.license.url;
+    hash = pins.sources.license.hash;
   };
 
   sourceRoot = ".";

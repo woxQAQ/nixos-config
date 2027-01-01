@@ -1,0 +1,25 @@
+{
+  "version": "0.868",
+  "upstream": {
+    "kind": "github-release",
+    "repo": "lxgw/yozai-font"
+  },
+  "sources": {
+    "light": {
+      "url": "https://github.com/lxgw/yozai-font/releases/download/v{version}/Yozai-Light.ttf",
+      "hash": "sha256-DvyEMwiBDATsOU2K8n0Ica2jqcxIYKImq96Iobxns70="
+    },
+    "medium": {
+      "url": "https://github.com/lxgw/yozai-font/releases/download/v{version}/Yozai-Medium.ttf",
+      "hash": "sha256-BfUPJStFGX0NYUikq8PjfHzUz98DyVW1fCXVPZJPg18="
+    },
+    "regular": {
+      "url": "https://github.com/lxgw/yozai-font/releases/download/v{version}/Yozai-Regular.ttf",
+      "hash": "sha256-JQcZmKD+anL1TCNecUmG0lljPl/2cLGiteJkOH8zFqw="
+    },
+    "license": {
+      "url": "https://raw.githubusercontent.com/lxgw/yozai-font/v{version}/OFL.txt",
+      "hash": "sha256-hrOgtRYoSFAyQdgOqaMJpkWWkLp9xUeUB1impomlOwI="
+    }
+  }
+}

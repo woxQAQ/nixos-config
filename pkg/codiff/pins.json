@@ -1,0 +1,17 @@
+{
+  "version": "2.5.2",
+  "upstream": {
+    "kind": "github-release",
+    "repo": "nkzw-tech/codiff"
+  },
+  "sources": {
+    "x86_64-linux": {
+      "url": "https://github.com/nkzw-tech/codiff/releases/download/v{version}/codiff_{version}_amd64.deb",
+      "hash": "sha256-pfSUKij8kLVMmeHWwKQIG/CYm6dWdDJRDXhtrf0m/Bk="
+    },
+    "aarch64-darwin": {
+      "url": "https://github.com/nkzw-tech/codiff/releases/download/v{version}/Codiff-darwin-arm64-{version}.zip",
+      "hash": "sha256-mBvayp3yrPyjqz/A9iYaAGlNtVJWfLjSUBSNFO+aQtE="
+    }
+  }
+}

@@ -16,7 +16,7 @@ let
       inherit pkgs;
       extraSpecialArgs.osConfig.environment.systemPackages = system;
       modules = [
-        ../pkg/raft-desktop/module.nix
+        ../home/public/raft-desktop.nix
         {
           home = {
             username = "test";

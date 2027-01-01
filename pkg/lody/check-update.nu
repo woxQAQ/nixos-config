@@ -1,10 +1,10 @@
 #!/usr/bin/env nu
-use ../../scripts/lib/pkg-updates.nu [github-tags nix-string]
+use ../../scripts/lib/pkg-updates.nu github-tags
 
-const package_file = path self default.nix
+const pins_file = path self pins.json
 
 def main [] {
-    let current = (nix-string $package_file version)
+    let current = (open $pins_file).version
     [
         (github-tags 'LodyAI/Lody' 'lody-electron-v' $current)
     ] | to json

@@ -1,0 +1,25 @@
+{
+  "version": "0.1.7882",
+  "upstream": {
+    "kind": "github-release",
+    "repo": "yetone/magpie"
+  },
+  "sources": {
+    "x86_64-linux": {
+      "url": "https://github.com/yetone/magpie/releases/download/v{version}/magpie-linux-amd64",
+      "hash": "sha256-mYcFwFbpRoIdGoAaM3+I6FNFijjYDdg/RM2ZRUpadug="
+    },
+    "aarch64-linux": {
+      "url": "https://github.com/yetone/magpie/releases/download/v{version}/magpie-linux-arm64",
+      "hash": "sha256-cHQDNOmvgNX5IWeNt2Ctlb1M/xi//jjOqEE/TG116Oo="
+    },
+    "icon": {
+      "url": "https://raw.githubusercontent.com/yetone/magpie/v{version}/build/icon/magpie.svg",
+      "hash": "sha256-fT50MnUFiN0JxQqsNMF2NWQExwhiJmb8WYPxFR4mv/U="
+    },
+    "license": {
+      "url": "https://raw.githubusercontent.com/yetone/magpie/v{version}/LICENSE",
+      "hash": "sha256-edLIREcV1LxFPsT4oKryBRpMHuWsCPW9LlhIrvh8dXI="
+    }
+  }
+}
