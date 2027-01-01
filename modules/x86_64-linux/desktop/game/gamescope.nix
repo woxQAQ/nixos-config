@@ -6,9 +6,8 @@ in
   config = lib.mkIf cfg.enable {
     programs.gamescope = {
       enable = true;
-      capSysNice = true;
+      capSysNice = false;
       args = [
-        "--rt"
         "--expose-wayland"
       ];
     };
