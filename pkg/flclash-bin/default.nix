@@ -5,6 +5,7 @@
   _7zz ? null,
   dpkg ? null,
   buildFHSEnv ? null,
+  pkgs,
   writeShellScript,
 }:
 let
@@ -94,6 +95,36 @@ let
     '';
   };
 
+  linuxAppLibraries = with pkgs; [
+    # Flutter / GTK3 GUI and native plugin runtime dependencies.
+    at-spi2-atk
+    at-spi2-core
+    atk
+    cairo
+    dbus
+    fontconfig
+    freetype
+    gdk-pixbuf
+    glib
+    gtk3
+    harfbuzz
+    libepoxy
+    libglvnd
+    libsecret
+    libx11
+    libxcursor
+    libxext
+    libxi
+    libxinerama
+    libxkbcommon
+    libxrandr
+    libxrender
+    mesa
+    pango
+    stdenv.cc.cc.lib
+    wayland
+  ];
+
   linuxFhs = buildFHSEnv {
     pname = "flclash-bin-fhs";
     inherit version;
@@ -104,39 +135,8 @@ let
 
     targetPkgs =
       pkgs: with pkgs; [
-        # Flutter / GTK3 GUI and native plugin runtime dependencies.
-        adwaita-icon-theme
-        at-spi2-atk
-        at-spi2-core
-        atk
-        cairo
-        dbus
-        fontconfig
-        freetype
-        gdk-pixbuf
-        glib
-        glib-networking
-        gsettings-desktop-schemas
-        gtk3
-        harfbuzz
-        hicolor-icon-theme
-        libepoxy
-        libglvnd
-        libsecret
-        libx11
-        libxcursor
-        libxext
-        libxi
-        libxinerama
-        libxkbcommon
-        libxrandr
-        libxrender
-        mesa
-        pango
-        stdenv.cc.cc.lib
-        wayland
-        xdg-utils
         # Concord TUN / auto-redirect runtime tools.
+        stdenv.cc.cc.lib
         iproute2
         iptables
         nftables
@@ -147,7 +147,11 @@ let
     # Flutter 3.50 keeps the Wayland subsurface's initial buffer scale when the
     # window changes monitors. Prefer XWayland until flutter/flutter#196476 is fixed.
     export GDK_BACKEND="''${GDK_BACKEND:-x11,wayland}"
-    exec ${linuxFhs}/bin/flclash-bin-fhs ${linuxUnpacked}/opt/FlClash/FlClash "$@"
+    # In a bubblewrap user namespace SO_PEERCRED maps the root Core to the
+    # overflow UID. Use nix-ld to keep the GUI in the host user namespace.
+    export NIX_LD_LIBRARY_PATH="${lib.makeLibraryPath linuxAppLibraries}"
+    export PATH="${lib.makeBinPath [ pkgs.xdg-utils ]}:$PATH"
+    exec ${linuxUnpacked}/opt/FlClash/FlClash "$@"
   '';
 
   linuxHelperWrapper = writeShellScript "FlClashHelperService" ''
@@ -167,9 +171,7 @@ let
 
       mkdir -p "$out/bin" "$out/share"
 
-      # Both wrappers execute binaries inside the same unpacked /nix/store path
-      # through buildFHSEnv (which preserves /nix and /run mounts), so the GUI's
-      # sibling FlClashHelperService check matches the helper's current_exe().
+      # The GUI checks the sibling helper path against the running helper's current_exe().
       ln -s ${linuxAppWrapper} "$out/bin/FlClash"
       ln -s ${linuxHelperWrapper} "$out/bin/FlClashHelperService"
 
