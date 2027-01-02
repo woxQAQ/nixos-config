@@ -1,0 +1,62 @@
+# Noctalia light theme for tuicr.
+# Flat key/value schema matching tuicr's local theme specification.
+
+# Base colors
+panel_bg = "{{ colors.surface.light.hex }}"
+bg_highlight = "{{ colors.surface_container_high.light.hex }}"
+fg_primary = "{{ colors.on_surface.light.hex }}"
+fg_secondary = "{{ colors.on_surface_variant.light.hex }}"
+fg_dim = "{{ colors.outline.light.hex }}"
+
+# Diff colors
+diff_add = "{{ colors.terminal_normal_green.light.hex }}"
+diff_add_bg = "{{ colors.terminal_normal_green.light.hex | set_lightness 88 | set_saturation 42 }}"
+diff_del = "{{ colors.terminal_normal_red.light.hex }}"
+diff_del_bg = "{{ colors.terminal_normal_red.light.hex | set_lightness 90 | set_saturation 50 }}"
+diff_context = "{{ colors.on_surface.light.hex }}"
+diff_hunk_header = "{{ colors.terminal_normal_blue.light.hex }}"
+expanded_context_fg = "{{ colors.on_surface_variant.light.hex }}"
+
+# Syntax highlighting
+syntax_add_bg = "{{ colors.terminal_normal_green.light.hex | set_lightness 91 | set_saturation 38 }}"
+syntax_del_bg = "{{ colors.terminal_normal_red.light.hex | set_lightness 92 | set_saturation 45 }}"
+syntax_theme = "noctalia.tmTheme"
+
+# File status colors
+file_added = "{{ colors.terminal_normal_green.light.hex }}"
+file_modified = "{{ colors.terminal_normal_yellow.light.hex }}"
+file_deleted = "{{ colors.terminal_normal_red.light.hex }}"
+file_renamed = "{{ colors.terminal_normal_magenta.light.hex }}"
+
+# Review status colors
+reviewed = "{{ colors.terminal_normal_green.light.hex }}"
+pending = "{{ colors.terminal_normal_yellow.light.hex }}"
+
+# Comment type colors
+comment_note = "{{ colors.terminal_normal_blue.light.hex }}"
+comment_suggestion = "{{ colors.terminal_normal_cyan.light.hex }}"
+comment_issue = "{{ colors.terminal_normal_red.light.hex }}"
+comment_praise = "{{ colors.terminal_normal_green.light.hex }}"
+
+# UI element colors
+border_focused = "{{ colors.primary.light.hex }}"
+border_unfocused = "{{ colors.outline_variant.light.hex }}"
+status_bar_bg = "{{ colors.surface_container_low.light.hex }}"
+cursor_color = "{{ colors.secondary.light.hex }}"
+cursor_line_bg = "{{ colors.surface_container.light.hex }}"
+branch_name = "{{ colors.terminal_normal_cyan.light.hex }}"
+help_indicator = "{{ colors.outline.light.hex }}"
+
+# Message and update badge colors
+message_info_fg = "{{ colors.surface.light.hex }}"
+message_info_bg = "{{ colors.terminal_normal_cyan.light.hex }}"
+message_warning_fg = "{{ colors.surface.light.hex }}"
+message_warning_bg = "{{ colors.terminal_normal_yellow.light.hex }}"
+message_error_fg = "{{ colors.on_error.light.hex }}"
+message_error_bg = "{{ colors.error.light.hex }}"
+update_badge_fg = "{{ colors.on_secondary.light.hex }}"
+update_badge_bg = "{{ colors.secondary.light.hex }}"
+
+# Mode indicator colors
+mode_fg = "{{ colors.on_primary.light.hex }}"
+mode_bg = "{{ colors.primary.light.hex }}"

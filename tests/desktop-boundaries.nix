@@ -108,6 +108,7 @@ let
         nautilus = lib.elem "nautilus" systemPackages;
         qt5 = qtPalette home.qt.qt5ctSettings;
         qt6 = qtPalette home.qt.qt6ctSettings;
+        tuicrTheme = home.modules.agents.tuicr.theme;
       };
       wanted = {
         inherit (expected) noctalia hyprland session;
@@ -128,6 +129,11 @@ let
         nautilus = !useLuciole;
         qt5 = expectedPalette "qt5ct";
         qt6 = expectedPalette "qt6ct";
+        tuicrTheme =
+          if expected.noctalia then
+            "noctalia"
+          else
+            "catppuccin-${home.catppuccin.flavor}";
       };
     in
     assert lib.assertMsg (
@@ -156,6 +162,16 @@ let
       -> (
         !host.config.services.greetd.useTextGreeter
         && lib.hasInfix "noctalia-greeter-session" host.config.services.greetd.settings.default_session.command
+        &&
+          home.programs.noctalia.settings.theme.templates.user.tuicr.output_path
+          == "$XDG_CONFIG_HOME/tuicr/themes/noctalia.toml"
+        && home.programs.noctalia.settings.theme.templates.user.tuicr.input_path_modes
+          ? dark
+        && home.programs.noctalia.settings.theme.templates.user.tuicr.input_path_modes
+          ? light
+        &&
+          home.programs.noctalia.settings.theme.templates.user.tuicr-syntax.output_path
+          == "$XDG_CONFIG_HOME/tuicr/themes/noctalia.tmTheme"
       );
     # Force Home Manager's generated files and assertions for each full configuration.
     assert builtins.isString home.home.activationPackage.drvPath;

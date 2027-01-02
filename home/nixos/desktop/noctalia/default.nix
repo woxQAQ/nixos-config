@@ -9,6 +9,7 @@
 }:
 let
   hasTemplate = id: lib.elem id config.modules.noctalia.templateIds;
+  hasTuicr = options.modules ? agents && options.modules.agents ? tuicr;
   ghosttyTheme = hasTemplate "ghostty" && config.programs.ghostty.enable;
   helixTheme = hasTemplate "helix" && config.programs.helix.enable;
   # Map Catppuccin module names to the corresponding application IDs.
@@ -106,7 +107,25 @@ in
           input_path = "${./templates/winc-light.json}";
           output_path = "$XDG_CONFIG_HOME/winc/themes/noctalia-light.json";
         };
+
+        # tuicr loads local themes and their sibling .tmTheme from themes/.
+        tuicr = lib.mkIf hasTuicr {
+          input_path_modes = {
+            dark = "${./templates/tuicr-dark.toml}";
+            light = "${./templates/tuicr-light.toml}";
+          };
+          output_path = "$XDG_CONFIG_HOME/tuicr/themes/noctalia.toml";
+        };
+        tuicr-syntax = lib.mkIf hasTuicr {
+          input_path = "${./templates/tuicr-syntax.tmTheme}";
+          output_path = "$XDG_CONFIG_HOME/tuicr/themes/noctalia.tmTheme";
+        };
       };
     })
+    (lib.mkIf config.programs.noctalia.enable (
+      lib.optionalAttrs hasTuicr {
+        modules.agents.tuicr.theme = "noctalia";
+      }
+    ))
   ];
 }

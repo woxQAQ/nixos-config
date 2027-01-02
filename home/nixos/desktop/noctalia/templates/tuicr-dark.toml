@@ -1,0 +1,62 @@
+# Noctalia dark theme for tuicr.
+# Flat key/value schema matching tuicr's local theme specification.
+
+# Base colors
+panel_bg = "{{ colors.surface.dark.hex }}"
+bg_highlight = "{{ colors.surface_container_high.dark.hex }}"
+fg_primary = "{{ colors.on_surface.dark.hex }}"
+fg_secondary = "{{ colors.on_surface_variant.dark.hex }}"
+fg_dim = "{{ colors.outline.dark.hex }}"
+
+# Diff colors
+diff_add = "{{ colors.terminal_normal_green.dark.hex }}"
+diff_add_bg = "{{ colors.terminal_normal_green.dark.hex | set_lightness 18 | set_saturation 30 }}"
+diff_del = "{{ colors.terminal_normal_red.dark.hex }}"
+diff_del_bg = "{{ colors.terminal_normal_red.dark.hex | set_lightness 19 | set_saturation 32 }}"
+diff_context = "{{ colors.on_surface.dark.hex }}"
+diff_hunk_header = "{{ colors.terminal_normal_blue.dark.hex }}"
+expanded_context_fg = "{{ colors.on_surface_variant.dark.hex }}"
+
+# Syntax highlighting
+syntax_add_bg = "{{ colors.terminal_normal_green.dark.hex | set_lightness 15 | set_saturation 28 }}"
+syntax_del_bg = "{{ colors.terminal_normal_red.dark.hex | set_lightness 16 | set_saturation 30 }}"
+syntax_theme = "noctalia.tmTheme"
+
+# File status colors
+file_added = "{{ colors.terminal_normal_green.dark.hex }}"
+file_modified = "{{ colors.terminal_normal_yellow.dark.hex }}"
+file_deleted = "{{ colors.terminal_normal_red.dark.hex }}"
+file_renamed = "{{ colors.terminal_normal_magenta.dark.hex }}"
+
+# Review status colors
+reviewed = "{{ colors.terminal_normal_green.dark.hex }}"
+pending = "{{ colors.terminal_normal_yellow.dark.hex }}"
+
+# Comment type colors
+comment_note = "{{ colors.terminal_normal_blue.dark.hex }}"
+comment_suggestion = "{{ colors.terminal_normal_cyan.dark.hex }}"
+comment_issue = "{{ colors.terminal_normal_red.dark.hex }}"
+comment_praise = "{{ colors.terminal_normal_green.dark.hex }}"
+
+# UI element colors
+border_focused = "{{ colors.primary.dark.hex }}"
+border_unfocused = "{{ colors.outline_variant.dark.hex }}"
+status_bar_bg = "{{ colors.surface_container_low.dark.hex }}"
+cursor_color = "{{ colors.secondary.dark.hex }}"
+cursor_line_bg = "{{ colors.surface_container.dark.hex }}"
+branch_name = "{{ colors.terminal_normal_cyan.dark.hex }}"
+help_indicator = "{{ colors.outline.dark.hex }}"
+
+# Message and update badge colors
+message_info_fg = "{{ colors.surface.dark.hex }}"
+message_info_bg = "{{ colors.terminal_normal_cyan.dark.hex }}"
+message_warning_fg = "{{ colors.surface.dark.hex }}"
+message_warning_bg = "{{ colors.terminal_normal_yellow.dark.hex }}"
+message_error_fg = "{{ colors.on_error.dark.hex }}"
+message_error_bg = "{{ colors.error.dark.hex }}"
+update_badge_fg = "{{ colors.on_secondary.dark.hex }}"
+update_badge_bg = "{{ colors.secondary.dark.hex }}"
+
+# Mode indicator colors
+mode_fg = "{{ colors.on_primary.dark.hex }}"
+mode_bg = "{{ colors.primary.dark.hex }}"
